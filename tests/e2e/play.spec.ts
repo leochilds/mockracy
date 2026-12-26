@@ -85,3 +85,22 @@ test('Given a playthrough, when I look back, then I see an earlier point and can
   await page.getByRole('button', { name: 'Return to now' }).click();
   await expect(page.locator('.end-turn')).toBeEnabled();
 });
+
+test('Given a society, when I select parts of its picture, then I see the links and the people involved', async ({ page }) => {
+  await page.getByRole('article').filter({ hasText: 'The strongest rules' }).getByRole('button', { name: 'Govern this way' }).click();
+  await expect(page.getByRole('heading', { name: 'The state of society' })).toBeVisible();
+  await page.getByRole('button', { name: /^Violence/ }).click();
+  await expect(page.locator('.web-detail')).toContainText('What pushes on it');
+  await expect(page.locator('.web-detail')).toContainText('Aggressive people start fights');
+  await shot(page, '7-situation');
+  await page.locator('.web-detail').getByRole('button', { name: 'Aggression', exact: true }).click();
+  await expect(page.getByLabel('Shade by')).toHaveValue('aggression');
+  await page.getByRole('tab', { name: /Law/ }).click();
+  await page.getByRole('button', { name: /Taboo on violence/ }).click();
+  await expect(page.locator('[data-policy="violence_taboo"] .link-list')).toContainText('Violence');
+  await page.getByRole('button', { name: 'Enact for' }).click();
+  await page.getByRole('button', { name: 'Show it in the picture of society' }).click();
+  await expect(page.locator('.web-detail')).toContainText('adults like it');
+  await expect(page.locator('.legend')).toContainText('Strongly against');
+  await shot(page, '8-policy');
+});

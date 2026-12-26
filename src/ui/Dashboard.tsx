@@ -1,16 +1,18 @@
 import { useCallback, useState } from 'react';
 import { GOVERNANCE } from '../content/governance';
-import { ERA_POPULATION, authorityCap, authorityIncome, avgApproval, avgFear, conspirators, has, person, upkeep, type GameState } from '../sim';
+import { ERA_POPULATION, authorityCap, authorityIncome, avgApproval, avgFear, conspirators, has, person, policyFeeling, situations, upkeep, type GameState } from '../sim';
 import { HistoryChart, TraitChart } from './Charts';
 import { EndScreen } from './EndScreen';
 import { EventModal } from './EventModal';
 import { PersonCard } from './PersonCard';
+import { POLICY_BY_ID } from '../content/policies';
 import { PolicyPanel } from './PolicyPanel';
 import { ReplayTools, ViewingBanner } from './ReplayBar';
 import { FactList, ReportModal } from './ReportModal';
 import type { GameApi } from './store';
 import { seasonName, when, yearNumber } from './text';
-import { LENSES, TribeField, type Lens } from './TribeField';
+import { lensFor, SocietyDetail, SocietyWeb } from './SocietyWeb';
+import { LENSES, TribeField, type Lens, type Shade } from './TribeField';
 import { useTip } from './Tip';
 
 
@@ -38,6 +40,21 @@ function watchList(s: GameState): string[] {
   return out;
 }
 
+const FEELING_COLOURS = ['#f47230', '#f9b996', '#efefef', '#84b9f3', '#257de0'];
+const FEELING_BANDS = ['Strongly against', 'Against', 'Indifferent', 'For', 'Strongly for'];
+const feelingBand = (f: number) => (f <= -4 ? 0 : f <= -1 ? 1 : f < 1 ? 2 : f < 4 ? 3 : 4);
+
+/** Shade the tribe by how each person feels about one policy. */
+function feelingShade(id: string): Shade {
+  return {
+    label: `Feeling about ${POLICY_BY_ID[id].name.toLowerCase()}`,
+    colours: FEELING_COLOURS,
+    bands: FEELING_BANDS,
+    band: (p) => feelingBand(policyFeeling(p, id)),
+    describe: (p) => FEELING_BANDS[feelingBand(policyFeeling(p, id))],
+  };
+}
+
 export function Dashboard({ game }: { game: GameApi }) {
   const { state } = game;
   const [lens, setLens] = useState<Lens>('approval');
@@ -47,6 +64,17 @@ export function Dashboard({ game }: { game: GameApi }) {
   const net = Math.round((authorityIncome(state) - upkeep(state)) * 10) / 10;
   const watch = watchList(state);
   const ended = state.phase === 'ended';
+  // The part of the picture of society the player has picked: a policy, a trait or feeling, or a situation.
+  const [picked, setPicked] = useState<string | null>(null);
+  const node = picked && (!picked.startsWith('policy:') || has(state, picked.slice(7))) ? picked : null;
+  const pick = (id: string | null) => {
+    setPicked(id);
+    const l = lensFor(id);
+    if (l) setLens(l);
+  };
+  const involved = node?.startsWith('situation:') ? situations(state).find((x) => `situation:${x.id}` === node)?.people : undefined;
+  const highlight = involved?.length ? new Set(involved) : undefined;
+  const shade = node?.startsWith('policy:') ? feelingShade(node.slice(7)) : undefined;
   // The report opens by itself once a season (and any event it raised) is settled, and stays shut once dismissed.
   const [readAt, setReadAt] = useState(game.at);
   const [reopened, setReopened] = useState(false);
@@ -86,7 +114,38 @@ export function Dashboard({ game }: { game: GameApi }) {
       {ended && <EndScreen state={state} game={game} />}
 
       <div className="columns">
-        <section className="col col-report">
+        <section className="col col-tribe">
+          <div className="card">
+            <h2>The state of society</h2>
+            <SocietyWeb state={state} selected={node} onSelect={pick} />
+            {node && <SocietyDetail state={state} selected={node} onSelect={pick} />}
+          </div>
+          <div className="card">
+            <div className="row-between">
+              <h2>The tribe</h2>
+              <label className="select">
+                Shade by
+                <select value={shade ? '' : lens} onChange={(e) => (setLens(e.target.value as Lens), node?.startsWith('policy:') && setPicked(null))}>
+                  {shade && <option value="">{shade.label}</option>}
+                  {LENSES.map((l) => (
+                    <option key={l.id} value={l.id}>{l.label}</option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <TribeField state={state} lens={lens} shade={shade} highlight={highlight} selected={selected} onSelect={setSelected} />
+          </div>
+          {selected != null && <PersonCard state={state} id={selected} onClose={() => setSelected(null)} />}
+          {!ended && (
+            <div className="pair">
+              <div className="card"><TraitChart state={state} /></div>
+              <div className="card"><HistoryChart history={state.history} /></div>
+            </div>
+          )}
+        </section>
+
+        <section className="col col-policy">
+          <PolicyPanel state={state} game={game} onTrace={(id) => pick(`policy:${id}`)} />
           <div className="card">
             <h2>{game.turn ? `Last season: ${when(Math.max(0, state.quarter - 1)).toLowerCase()}` : 'The beginning'}</h2>
             {justNow.length > 0 && <FactList facts={justNow} onSelect={setSelected} />}
@@ -117,34 +176,6 @@ export function Dashboard({ game }: { game: GameApi }) {
             <p className="small muted">{state.people.length} of {ERA_POPULATION} people</p>
           </div>
           <ReplayTools game={game} />
-        </section>
-
-        <section className="col col-tribe">
-          <div className="card">
-            <div className="row-between">
-              <h2>The tribe</h2>
-              <label className="select">
-                Shade by
-                <select value={lens} onChange={(e) => setLens(e.target.value as Lens)}>
-                  {LENSES.map((l) => (
-                    <option key={l.id} value={l.id}>{l.label}</option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            <TribeField state={state} lens={lens} selected={selected} onSelect={setSelected} />
-          </div>
-          {selected != null && <PersonCard state={state} id={selected} onClose={() => setSelected(null)} />}
-          {!ended && (
-            <>
-              <div className="card"><TraitChart state={state} /></div>
-              <div className="card"><HistoryChart history={state.history} /></div>
-            </>
-          )}
-        </section>
-
-        <section className="col col-policy">
-          <PolicyPanel state={state} game={game} />
         </section>
       </div>
 

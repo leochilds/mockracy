@@ -1,0 +1,189 @@
+import { defenceStrength } from '../content/events';
+import { GOVERNANCE } from '../content/governance';
+import { POLICY_BY_ID } from '../content/policies';
+import { obeyChance, tabooHold, violenceChance } from './behaviour';
+import { conspirators } from './events';
+import { policyFeeling } from './politics';
+import { TRAITS, type GameState, type TraitName } from './types';
+import { adults, avg, clamp, eff, has } from './util';
+
+/**
+ * A picture of the society for the player: the situations it is in, who is caught up in them,
+ * and what pushes on what. Nothing here changes the game; it reads the same numbers the rules use.
+ *
+ * Nodes are named `policy:<id>`, `trait:<name>`, `feeling:approval`, `feeling:fear` and `situation:<id>`.
+ */
+export interface SocietyLink {
+  from: string;
+  to: string;
+  /** 1: more of `from` means more of `to`. -1: more of `from` means less of `to`. */
+  sign: 1 | -1;
+  /** 1 (slight) to 3 (strong). */
+  weight: number;
+  why: string;
+}
+
+export interface Situation {
+  id: string;
+  name: string;
+  /** 0 (not happening) to 100 (as bad as it gets). */
+  level: number;
+  /** The people caught up in it. */
+  people: number[];
+  text: string;
+}
+
+const n = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+const level = (v: number) => Math.round(clamp(v));
+
+/** The chance a person attacks someone this quarter, allowing for a taboo they are likely to respect. */
+function attackChance(s: GameState, p: GameState['people'][number]): number {
+  const base = violenceChance(s, p);
+  return has(s, 'violence_taboo') ? base * (1 - obeyChance(p) * tabooHold(s)) : base;
+}
+
+export function situations(s: GameState): Situation[] {
+  const grown = adults(s);
+  const share = (count: number, of: number) => (of ? (count / of) * 100 : 0);
+
+  const hungry = s.people.filter((p) => p.hunger > 30);
+  const violent = grown.filter((p) => attackChance(s, p) > 0.04);
+  const defiant = grown.filter((p) => obeyChance(p) < 0.5);
+  const plotters = conspirators(s);
+  const unhappy = grown.filter((p) => p.approval < 35);
+  const sick = s.people.filter((p) => p.health < 60);
+  const plotChance = s.governance ? Math.min(0.35, 0.04 * plotters.length * GOVERNANCE[s.governance].plotFactor * Math.max(0.2, 1 + eff(s, 'plots'))) : 0;
+  const foragers = s.people.filter((p) => p.role === 'forage');
+  const hunters = s.people.filter((p) => p.role === 'hunt');
+  const typicalRaid = Math.max(3, s.people.length * 0.22);
+  const defence = defenceStrength(s);
+
+  return [
+    {
+      id: 'hunger', name: 'Hunger', level: level(share(hungry.length, s.people.length) * 2), people: hungry.map((p) => p.id),
+      text: hungry.length ? `${n(hungry.length, 'person is', 'people are')} going hungry. Hungry people fight, break laws, fall ill, stop having children and leave.` : 'Everyone has enough to eat.',
+    },
+    {
+      id: 'violence', name: 'Violence', level: level(avg(grown.map((p) => attackChance(s, p))) * 2000), people: violent.map((p) => p.id),
+      text: `${n(violent.length, 'adult is', 'adults are')} likely to attack someone. In a season about ${Math.round(grown.reduce((a, p) => a + attackChance(s, p), 0) * 10) / 10} attacks can be expected.`,
+    },
+    {
+      id: 'defiance', name: 'Laws ignored', level: level(share(defiant.length, grown.length)), people: defiant.map((p) => p.id),
+      text: `${n(defiant.length, 'adult is', 'adults are')} more likely to break a law than keep it. Laws only work as far as people follow them.`,
+    },
+    {
+      id: 'discontent', name: 'Discontent', level: level(share(unhappy.length, grown.length)), people: unhappy.map((p) => p.id),
+      text: `${n(unhappy.length, 'adult disapproves', 'adults disapprove')} of the government.`,
+    },
+    {
+      id: 'plots', name: 'Plotting', level: level((plotChance / 0.35) * 100), people: plotters.map((p) => p.id),
+      text: plotters.length ? `${n(plotters.length, 'person is', 'people are')} aggressive, bold and unhappy enough to move against the leader. The chance of a move this season is about ${Math.round(plotChance * 100)}%.` : 'Nobody is both willing and unhappy enough to move against the leader.',
+    },
+    {
+      id: 'sickness', name: 'Sickness', level: level(share(sick.length, s.people.length) * 2), people: sick.map((p) => p.id),
+      text: sick.length ? `${n(sick.length, 'person is', 'people are')} in poor health.` : 'The tribe is in good health.',
+    },
+    {
+      id: 'game', name: 'Game hunted out', level: level(100 - s.game), people: hunters.map((p) => p.id),
+      text: `The land holds ${Math.round(s.game)}% of the game it could. ${n(hunters.length, 'hunter lives', 'hunters live')} off it.`,
+    },
+    {
+      id: 'land', name: 'Land picked bare', level: level((1 - 1 / (1 + (foragers.length / 18) ** 2)) * 100), people: foragers.map((p) => p.id),
+      text: `${n(foragers.length, 'forager shares', 'foragers share')} the same ground. The more of them, the less each brings back.`,
+    },
+    {
+      id: 'raids', name: 'Open to raiders', level: level((1 - defence / (typicalRaid * 1.2)) * 100), people: [],
+      text: `The tribe could muster a strength of ${Math.round(defence)}. A typical raid on a tribe this size comes with about ${Math.round(typicalRaid)}.`,
+    },
+  ];
+}
+
+const FOOD_EFFECTS: Record<string, string> = {
+  forageYield: 'Foragers bring back more.',
+  huntYield: 'Hunters bring back more.',
+  cropYield: 'Fields give more.',
+  fishing: 'Fish are a steady source of food.',
+  crops: 'Fields give a large autumn harvest.',
+  herds: 'A herd feeds the tribe all year.',
+  share: 'More of what is gathered reaches those who have none.',
+  trade: 'Materials are traded for food when the tribe is short.',
+  raiding: 'Raiding parties bring back food.',
+};
+
+const weightOf = (v: number, unit: number) => Math.max(1, Math.min(3, Math.round(Math.abs(v) / unit)));
+
+/** How the adults of this tribe feel about a policy: it depends on who they are. */
+export function policyFeelings(s: GameState, id: string): { like: number; dislike: number; average: number } {
+  const feelings = adults(s).map((p) => policyFeeling(p, id));
+  return { like: feelings.filter((f) => f >= 1).length, dislike: feelings.filter((f) => f <= -1).length, average: avg(feelings) };
+}
+
+/** What a policy pushes on, whether or not it is in force. */
+export function policyLinks(s: GameState, id: string): SocietyLink[] {
+  const def = POLICY_BY_ID[id];
+  if (!def) return [];
+  const from = `policy:${id}`;
+  const out: SocietyLink[] = [];
+  const link = (to: string, value: number, unit: number, why: string) => value !== 0 && out.push({ from, to, sign: value > 0 ? 1 : -1, weight: weightOf(value, unit), why });
+
+  for (const t of TRAITS) {
+    const v = def.nurture?.[t] ?? 0;
+    link(`trait:${t}`, v, 4, `Children raised under it grow up with ${v > 0 ? 'more' : 'less'} ${t}; adults shift slowly.`);
+  }
+  const feel = policyFeelings(s, id);
+  if (Math.abs(feel.average) >= 0.5) link('feeling:approval', feel.average, 3, `${feel.like} adults like it and ${feel.dislike} dislike it, given who they are.`);
+  link('feeling:fear', def.fear ?? 0, 4, 'It makes people more afraid of the government.');
+
+  const e = def.effects ?? {};
+  for (const [key, why] of Object.entries(FOOD_EFFECTS)) if (e[key]) link('situation:hunger', -1, 1, why);
+  if (e.spoilage) link('situation:hunger', e.spoilage, 0.2, e.spoilage < 0 ? 'Less food spoils.' : 'More food spoils.');
+  if (e.tribute) link('situation:hunger', 1, 1, 'Part of what every household gathers goes to the leader.');
+  if (e.violence) link('situation:violence', e.violence, 0.15, e.violence < 0 ? 'It gives quarrels another way to end.' : 'It makes fighting an accepted way to settle things.');
+  if (e.taboo) link('situation:violence', -tabooHold(s), 0.3, `Those who respect the taboo hold back ${Math.round(tabooHold(s) * 100)}% of their violence. It weakens as the tribe grows.`);
+  if (e.lethality) link('situation:violence', e.lethality, 0.1, 'Fights more often end in a death.');
+  if (e.catchRate) link('feeling:fear', e.catchRate, 0.3, 'Offenders who are caught learn to be afraid.');
+  if (e.plots) link('situation:plots', e.plots, 0.3, e.plots < 0 ? 'It gives ambitious people a place and a voice.' : 'It gives ambitious people a reason to act.');
+  if (e.sickness) link('situation:sickness', e.sickness, 0.15, e.sickness < 0 ? 'It keeps illness from spreading.' : 'People living close together pass illness on.');
+  if (e.shelter) link('situation:sickness', -1, 1, 'Fewer die of cold in winter.');
+  if (e.defence || e.palisade) link('situation:raids', -1, 0.5, 'It makes the tribe harder to attack.');
+  if (e.huntYield) link('situation:game', 1, 1, 'Better hunting draws more of the tribe into hunting.');
+  if (e.roaming) link('situation:game', -1, 1, 'Moving on lets the land recover.');
+  if (e.roaming) link('situation:land', 1, 1, 'Without fields or herds, most of the tribe forages.');
+  if (e.crops || e.herds || e.fishing) link('situation:land', -1, 1, 'Fewer people have to forage.');
+  return out;
+}
+
+const trait = (t: TraitName, to: string, sign: 1 | -1, weight: number, why: string): SocietyLink => ({ from: `trait:${t}`, to: `situation:${to}`, sign, weight, why });
+const feeling = (f: 'approval' | 'fear', to: string, sign: 1 | -1, weight: number, why: string): SocietyLink => ({ from: `feeling:${f}`, to: `situation:${to}`, sign, weight, why });
+const knock = (from: string, to: string, weight: number, why: string): SocietyLink => ({ from: `situation:${from}`, to: `situation:${to}`, sign: 1, weight, why });
+
+/** How people's traits and feelings drive situations, and how situations feed each other. These are the rules of the game. */
+export const PEOPLE_LINKS: SocietyLink[] = [
+  trait('aggression', 'violence', 1, 3, 'Aggressive people start fights. The effect rises steeply at the top.'),
+  trait('aggression', 'plots', 1, 2, 'It takes aggression to move against a leader.'),
+  trait('aggression', 'raids', -1, 2, 'Aggressive people fight harder for the tribe.'),
+  trait('boldness', 'plots', 1, 2, 'It takes boldness to move against a leader.'),
+  trait('boldness', 'raids', -1, 2, 'Bold people stand their ground.'),
+  trait('boldness', 'game', 1, 1, 'Bold people choose to hunt.'),
+  trait('conformity', 'defiance', -1, 3, 'Conformity is the main reason people obey.'),
+  trait('cooperation', 'hunger', -1, 2, 'Cooperative people share food and hunt well together.'),
+  trait('industry', 'hunger', -1, 2, 'Hard workers bring in more food.'),
+  feeling('fear', 'defiance', -1, 2, 'Frightened people obey.'),
+  feeling('fear', 'violence', -1, 1, 'Frightened people fight a little less.'),
+  feeling('fear', 'plots', -1, 2, 'The very frightened do not move against the leader, and the fairly frightened act only in secret.'),
+  feeling('approval', 'defiance', -1, 1, 'People who approve of the government obey it a little more.'),
+  feeling('approval', 'plots', -1, 3, 'Only the unhappy plot.'),
+  feeling('approval', 'discontent', -1, 3, 'Discontent is low approval.'),
+  knock('hunger', 'violence', 2, 'Hungry people fight.'),
+  knock('hunger', 'defiance', 2, 'Hunger wears obedience down.'),
+  knock('hunger', 'discontent', 3, 'People blame the government for empty stomachs.'),
+  knock('hunger', 'sickness', 2, 'The underfed fall ill.'),
+  knock('violence', 'discontent', 1, 'People think less of a government that cannot keep the peace.'),
+  knock('land', 'hunger', 2, 'Crowded foragers each bring back less.'),
+  knock('game', 'hunger', 2, 'Hunters bring back less when game is scarce.'),
+];
+
+/** Every link in the society as it stands: policies in force, then the fixed links between people and situations. */
+export function societyLinks(s: GameState): SocietyLink[] {
+  return [...s.policies.flatMap((id) => policyLinks(s, id)), ...PEOPLE_LINKS];
+}

@@ -20,15 +20,28 @@ export function lensValue(p: Person, lens: Lens): number {
 }
 const band = (v: number) => Math.min(4, Math.floor(v / 20));
 
+/** A way of shading the tribe that is not one of the standing lenses. */
+export interface Shade {
+  label: string;
+  colours: string[];
+  bands: string[];
+  band(p: Person): number;
+  describe(p: Person): string;
+}
+
 interface Props {
   state: GameState;
   lens: Lens;
+  /** Overrides the lens. */
+  shade?: Shade;
+  /** If given, only these people are picked out. */
+  highlight?: Set<number>;
   selected: number | null;
   onSelect(id: number | null): void;
 }
 
 /** Every person in the tribe, grouped by household. This is the society, not a summary of it. */
-export function TribeField({ state, lens, selected, onSelect }: Props) {
+export function TribeField({ state, lens, shade, highlight, selected, onSelect }: Props) {
   const tip = useTip();
   const homes = useMemo(() => {
     const byId = new Map(state.people.map((p) => [p.id, p]));
@@ -43,8 +56,9 @@ export function TribeField({ state, lens, selected, onSelect }: Props) {
       .sort((a, b) => b.members.length - a.members.length || a.id - b.id);
   }, [state]);
 
-  const label = LENSES.find((l) => l.id === lens)!.label;
-  const colours = ramp(lens);
+  const label = shade?.label ?? LENSES.find((l) => l.id === lens)!.label;
+  const colours = shade?.colours ?? ramp(lens);
+  const bands = shade?.bands ?? BANDS;
   return (
     <div>
       <div className="field" aria-label={`The tribe, shaded by ${label}`}>
@@ -52,14 +66,15 @@ export function TribeField({ state, lens, selected, onSelect }: Props) {
           <div className={`home${home.id === -1 ? ' home-orphans' : ''}`} key={home.id}>
             {home.members.map((p) => {
               const v = Math.round(lensValue(p, lens));
-              const cls = ['dot', isAdult(p) ? 'dot-adult' : 'dot-child', p.id === state.leaderId ? 'dot-leader' : '', p.id === selected ? 'dot-selected' : ''].join(' ');
+              const told = shade ? shade.describe(p) : `${label}: ${v}`;
+              const cls = ['dot', highlight && !highlight.has(p.id) ? 'dot-faded' : '', isAdult(p) ? 'dot-adult' : 'dot-child', p.id === state.leaderId ? 'dot-leader' : '', p.id === selected ? 'dot-selected' : ''].join(' ');
               return (
                 <button
                   key={p.id}
                   type="button"
                   className={cls}
-                  style={{ background: colours[band(v)] }}
-                  aria-label={`${p.name}, ${years(p)}, ${ROLE_LABEL[p.role]}, ${label} ${v}`}
+                  style={{ background: colours[shade ? shade.band(p) : band(v)] }}
+                  aria-label={`${p.name}, ${years(p)}, ${ROLE_LABEL[p.role]}, ${told}`}
                   aria-pressed={p.id === selected}
                   onClick={() => onSelect(p.id === selected ? null : p.id)}
                   {...tip(
@@ -69,7 +84,7 @@ export function TribeField({ state, lens, selected, onSelect }: Props) {
                       <br />
                       {years(p)} years, {ROLE_LABEL[p.role].toLowerCase()}
                       <br />
-                      {label}: <strong>{v}</strong>
+                      {told}
                     </>,
                   )}
                 />
@@ -83,7 +98,7 @@ export function TribeField({ state, lens, selected, onSelect }: Props) {
         {colours.map((c, i) => (
           <span className="legend-item" key={c}>
             <span className="swatch" style={{ background: c }} />
-            {BANDS[i]}
+            {bands[i]}
           </span>
         ))}
         <span className="legend-item">

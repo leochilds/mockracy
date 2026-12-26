@@ -15,6 +15,10 @@ people changes how it behaves through nature (inherited traits) and nurture (pol
   Bugs are reproduced by exporting a playthrough into `tests/playthroughs/`.
 - **Facts explain outcomes.** Rules push `Fact`s; `state.facts` holds those from the latest
   action. The interface and the stories both read them.
+- **Facts carry impact.** A fact's `impact` says what it changed (people, food, authority, approval...).
+  Wrap a rule in `measured(ctx, [factType], fn)` to record it.
+- **The picture of society is derived.** `src/sim/society.ts` reads situations and links from the same
+  numbers the rules use. When a rule changes, change its link there too.
 - **Content is data.** Policies, governance forms and events live in `src/content`.
 - Each turn is one quarter. Ages are stored in quarters.
 
