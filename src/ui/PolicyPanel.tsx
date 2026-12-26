@@ -12,6 +12,8 @@ const GROUP_NAME: Record<string, string> = {
   sharing: 'How food is shared',
   justice: 'How wrongs are settled',
   outsiders: 'How strangers are met',
+  membership: 'How strangers become members',
+  slavery: 'Who can be owned',
 };
 
 /** Who wants a change, who does not, and what that does to its price. */
@@ -23,14 +25,14 @@ function ConsentBar({ state, def, kind }: { state: GameState; def: PolicyDef; ki
   const effect = cost < usual ? `That makes it cheaper: ${cost} authority, not ${usual}.` : cost > usual ? `That makes it dearer: ${cost} authority, not ${usual}.` : `It costs the usual ${cost} authority.`;
   return (
     <div className="consent">
-      <div className="consent-bar" role="img" aria-label={`${c.for} of ${c.adults} adults for, ${c.against} against, ${c.silenced} against but silent`}>
+      <div className="consent-bar" role="img" aria-label={`${c.for} of ${c.adults} members for, ${c.against} against, ${c.silenced} against but silent`}>
         <div className="consent-for" style={{ width: `${pct(c.for)}%` }} />
         <div className="consent-rest" />
         <div className="consent-silenced" style={{ width: `${pct(c.silenced)}%` }} />
         <div className="consent-against" style={{ width: `${pct(c.against)}%` }} />
       </div>
       <p className="small">
-        <strong>{c.for}</strong> of {c.adults} adults want this {kind === 'enact' ? 'change' : 'gone'} and <strong>{c.against}</strong> are against.{c.silenced > 0 && ` ${c.silenced} more are against but too afraid to say so.`} {effect}
+        <strong>{c.for}</strong> of {c.adults} adult members want this {kind === 'enact' ? 'change' : 'gone'} and <strong>{c.against}</strong> are against.{c.silenced > 0 && ` ${c.silenced} more are against but too afraid to say so.`} {effect}
       </p>
     </div>
   );
@@ -108,7 +110,7 @@ export function PolicyPanel({ state, game, onTrace }: { state: GameState; game: 
     <section className="card policies" aria-label="Policies">
       <h2>Policies</h2>
       <p className="muted small">
-        A change costs less authority the more adults want it, and more the more are against. About {obey}% of adults currently follow the tribe's laws, whatever they think of them.
+        A change costs less authority the more members of the tribe want it, and more the more are against. Newcomers and slaves are not asked. About {obey}% of adults currently follow the tribe's laws, whatever they think of them.
       </p>
       <div className="cats" role="tablist" aria-label="Policy categories">
         {CATEGORIES.map((c) => {

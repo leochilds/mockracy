@@ -1,4 +1,5 @@
-import { conflict } from './behaviour';
+import { conflict, coolEnmity } from './behaviour';
+import { earnFreedom, flight, trials } from './bondage';
 import { agePeople, births, deaths, migration, pairUp, updateHealth } from './demography';
 import { assignRoles, distribute, produce } from './economy';
 import { collectAuthority, succession, updateOpinion } from './politics';
@@ -19,6 +20,10 @@ export function runQuarter(ctx: Ctx): void {
   pairUp(ctx);
   births(ctx);
   migration(ctx);
+  flight(ctx);
+  earnFreedom(ctx);
+  trials(ctx);
+  coolEnmity(s);
   driftNurture(s, { violenceRate });
   updateOpinion(ctx, violenceRate);
   measured(ctx, ['succession'], () => succession(ctx));

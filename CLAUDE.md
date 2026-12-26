@@ -19,6 +19,11 @@ people changes how it behaves through nature (inherited traits) and nurture (pol
   Wrap a rule in `measured(ctx, [factType], fn)` to record it.
 - **The picture of society is derived.** `src/sim/society.ts` reads situations and links from the same
   numbers the rules use. When a rule changes, change its link there too.
+- **Standing.** A person is a member (`free`), a `newcomer` or a `slave`. All count as people. Use `members(s)`
+  wherever the tribe's opinion is asked (approval, fear, consent, votes, plots, who can lead); slaves are also
+  left out of the tribe's fighting strength. Rules for all three are in `src/sim/bondage.ts`.
+- **Enemies.** `state.enmity` is how much the neighbours want to hurt the tribe. Raids read it; raiding,
+  paying raiders off, beating them and trading move it.
 - **Content is data.** Policies, governance forms and events live in `src/content`.
 - Each turn is one quarter. Ages are stored in quarters.
 

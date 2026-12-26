@@ -76,7 +76,9 @@ function write(form: GovernanceId): void {
   const flush = (upTo: number) => {
     if (year < 0) return;
     const s = states.filter((x) => x.quarter === Math.min((year + 1) * 4, game.state.quarter)).pop()!;
-    const summary = `${s.people.length} people, ${Math.round(s.food)} food stored, approval ${Math.round(avgApproval(s))}, fear ${Math.round(avgFear(s))}, ${s.authority} authority`;
+    const owned = s.people.filter((p) => p.status === 'slave').length;
+    const waiting = s.people.filter((p) => p.status === 'newcomer').length;
+    const summary = `${s.people.length} people${owned ? ` (${owned} of them slaves)` : ''}${waiting ? ` (${waiting} of them newcomers without a say)` : ''}, ${Math.round(s.food)} food stored, approval ${Math.round(avgApproval(s))}, fear ${Math.round(avgFear(s))}, ${s.authority} authority`;
     if (!lines.length) {
       quiet.push(year + 1);
     } else {
@@ -104,7 +106,7 @@ function write(form: GovernanceId): void {
       const def = POLICY_BY_ID[a.id];
       const c = consent(before, a.id);
       const replaced = after.facts.find((f) => f.type === 'policy_replaced');
-      lines.push(`- **${when}: ${replaced ? 'change to' : 'enact'} ${def.name}** (${def.category}) for ${policyCost(before, def)} authority. ${c.for} of ${c.adults} adults want it, ${c.against} ${c.against === 1 ? 'is' : 'are'} against${c.silenced ? `, ${c.silenced} more ${c.silenced === 1 ? 'is' : 'are'} too afraid to object` : ''}. ${reason(before, a.id)}`);
+      lines.push(`- **${when}: ${replaced ? 'change to' : 'enact'} ${def.name}** (${def.category}) for ${policyCost(before, def)} authority. ${c.for} of ${c.adults} members want it, ${c.against} ${c.against === 1 ? 'is' : 'are'} against${c.silenced ? `, ${c.silenced} more ${c.silenced === 1 ? 'is' : 'are'} too afraid to object` : ''}. ${reason(before, a.id)}`);
     }
     if (a.type === 'ResolveEvent') {
       const e = before.pendingEvent!;

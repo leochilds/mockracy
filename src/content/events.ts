@@ -1,7 +1,8 @@
-import { arrivals, die } from '../sim/demography';
+import { dependants, keepsSlaves, release, restless, slaveStrength } from '../sim/bondage';
+import { arrivals, captives, die } from '../sim/demography';
 import { leaderKilled, seizeByStrength } from '../sim/politics';
 import type { GameState, Person } from '../sim/types';
-import { adults, avg, clamp, eff, expressed, fact, has, householdOf, person, removePeople, round1, season, years, type Ctx } from '../sim/util';
+import { adults, avg, clamp, eff, expressed, fact, has, householdOf, isAdult, isSlave, members, person, removePeople, round1, season, slaves, years, type Ctx } from '../sim/util';
 
 export interface EventChoice {
   label: string;
@@ -56,11 +57,21 @@ const loseHerd = (s: GameState, share: number) => {
   s.herd = round1(s.herd - lost);
   return lost;
 };
+/**
+ * How often raiders come, relative to other events. Enemies come more often, a full store draws
+ * them, and so does a tribe that looks too weak to stop them.
+ */
+export const raidWeight = (s: GameState) =>
+  s.quarter < 6 ? 0 : 1.1 + s.enmity / 18 + (s.food > s.people.length ? 0.5 : 0) + (defenceStrength(s) < raidStrength(s) ? 0.9 : 0);
+/** How strong a raid is before luck: it grows with the tribe, and with how much the neighbours hate it. */
+export const raidStrength = (s: GameState) => s.people.length * 0.22 * (0.8 + s.enmity / 120);
+
 /** How much fight the tribe can put up. Its people's real traits decide this. */
 export function defenceStrength(s: GameState): number {
   let total = eff(s, 'defence');
   for (const p of adults(s)) {
-    if (years(p) > 55) continue;
+    // Slaves are not armed, and would not fight for the tribe if they were.
+    if (years(p) > 55 || isSlave(p)) continue;
     const spirit = (expressed(p, 'aggression') + expressed(p, 'boldness')) / 200;
     total += spirit * (p.role === 'guard' ? 2 : p.role === 'hunt' ? 1.3 : 0.6) * (0.5 + p.health / 200);
   }
@@ -343,39 +354,58 @@ export const EVENTS: EventDef[] = [
   // ---------------- People ----------------
   {
     id: 'rival_raid', title: 'Raiders', kind: 'people',
-    text: (s, d) => `A band of about ${d.strength * 2} raiders has come for the tribe's food. The tribe's own strength is ${Math.round(defenceStrength(s))} against their ${d.strength}.`,
-    weight: (s) => (s.quarter < 6 ? 0 : 0.5 + (s.food > s.people.length ? 0.5 : 0) + eff(s, 'raiding') * 1.5),
-    setup: (ctx) => ({ strength: Math.max(3, Math.round(ctx.s.people.length * 0.22 * (0.7 + ctx.rng.next() * 0.8))) }),
+    text: (s, d) => {
+      const own = defenceStrength(s);
+      const odds = own >= d.strength * 1.2 ? 'The tribe should be able to see them off.' : own >= d.strength * 0.8 ? 'It could go either way.' : own >= d.strength * 0.5 ? 'The tribe is outmatched: a fight would probably be lost.' : 'The tribe is badly outmatched: a fight could be the end of it.';
+      return `A band of about ${d.strength * 2} raiders has come for the tribe's food. The tribe's own strength is ${Math.round(own)} against their ${d.strength}. ${odds}`;
+    },
+    weight: raidWeight,
+    setup: (ctx) => ({ strength: Math.max(3, Math.round(raidStrength(ctx.s) * (0.7 + ctx.rng.next() * 0.8))) }),
     choices: [
       {
         label: 'Stand and fight', detail: 'The outcome depends on how many fighters the tribe has, and what they are made of.',
         apply(ctx, d) {
           const { s, rng } = ctx;
           const ratio = (defenceStrength(s) / d.strength) * (0.8 + rng.next() * 0.4);
-          const fighters = rng.shuffle(adults(s).filter((p) => years(p) < 55 && p.id !== s.leaderId));
+          const fighters = rng.shuffle(adults(s).filter((p) => years(p) < 55 && p.id !== s.leaderId && !isSlave(p)));
           if (ratio >= 1) {
             for (const p of fighters.slice(0, 2)) hurt(ctx, p, 25);
             mood(s, 5);
-            return result(ctx, 'rival_raid', 'The raiders were driven off. The tribe is proud.', 'good');
+            // Beaten raiders think twice about coming back.
+            s.enmity = clamp(s.enmity - 12);
+            if (keepsSlaves(s)) {
+              const group = captives(ctx, rng.int(1, 2));
+              fact(ctx, { type: 'captured', ref: 'rival_raid', who: group.map((q) => q.id), amount: group.length, tone: 'neutral', text: `${group.length} of the raiders ${group.length === 1 ? 'was' : 'were'} taken alive and kept as ${group.length === 1 ? 'a slave' : 'slaves'}.` });
+            }
+            return result(ctx, 'rival_raid', 'The raiders were driven off. The tribe is proud, and the neighbours will remember it.', 'good');
           }
-          const dead = fighters.slice(0, ratio < 0.45 ? Math.ceil(fighters.length * 0.4) : rng.int(1, 3));
+          const dead = fighters.slice(0, ratio < 0.35 ? Math.ceil(fighters.length * 0.4) : ratio < 0.6 ? rng.int(2, 4) : rng.int(1, 3));
           const lost = loseFood(s, 0.6);
           if (s.herd) loseHerd(s, 0.4);
           for (const p of dead) die(ctx, p, 'violence', `${p.name} was killed by raiders.`);
           mood(s, -6);
-          if (ratio < 0.45) {
+          if (ratio < 0.35) {
             s.ending = { kind: 'overrun', quarter: s.quarter, text: 'The raiders broke the tribe. The survivors were scattered or taken, and your government ended with them.' };
             return result(ctx, 'rival_raid', 'The tribe was no match for the raiders. It was overrun.', 'bad');
           }
-          result(ctx, 'rival_raid', `The tribe was beaten. ${dead.length} died and the raiders carried off ${lost} food.`, 'bad', dead.map((p) => p.id));
+          // Raiders take people as well as food: the young, and those who cannot fight them off.
+          const prey = rng.shuffle(s.people.filter((p) => p.id !== s.leaderId && (years(p) < 30 && (p.sex === 'f' || !isAdult(p)))));
+          const taken = prey.slice(0, rng.int(0, 2));
+          if (taken.length) {
+            fact(ctx, { type: 'taken', ref: 'rival_raid', who: taken.map((p) => p.id), amount: taken.length, tone: 'bad', text: `The raiders carried off ${taken.map((p) => p.name).join(' and ')}.` });
+            removePeople(s, taken.map((p) => p.id));
+          }
+          s.enmity = clamp(s.enmity + 3);
+          result(ctx, 'rival_raid', `The tribe was beaten. ${dead.length} died${taken.length ? `, ${taken.length} ${taken.length === 1 ? 'was' : 'were'} carried off` : ''} and the raiders took ${lost} food.`, 'bad', dead.map((p) => p.id));
         },
       },
       {
-        label: 'Give them what they want', detail: 'Lose 40% of the food. Nobody dies. Nobody is proud.',
+        label: 'Give them what they want', detail: 'Lose 40% of the food. Nobody dies. Nobody is proud, and the raiders learn that it works.',
         apply(ctx) {
           const lost = loseFood(ctx.s, 0.4);
           mood(ctx.s, -4);
-          result(ctx, 'rival_raid', `The raiders left with ${lost} food.`, 'neutral');
+          ctx.s.enmity = clamp(ctx.s.enmity + 6);
+          result(ctx, 'rival_raid', `The raiders left with ${lost} food. They will be back.`, 'neutral');
         },
       },
       {
@@ -398,7 +428,9 @@ export const EVENTS: EventDef[] = [
         label: 'Take them in', detail: 'More hands, and other natures. Those who value conformity will object.',
         apply(ctx) {
           const group = arrivals(ctx, 3);
-          for (const p of ctx.s.people) if (!p.outsider) p.approval = clamp(p.approval - Math.max(0, (expressed(p, 'conformity') - 50) / 6));
+          // Those who value conformity mind less when the strangers will have to earn their say.
+          const ease = eff(ctx.s, 'trial') || eff(ctx.s, 'bornOnly') ? 0.5 : 1;
+          for (const p of ctx.s.people) if (!p.outsider) p.approval = clamp(p.approval - Math.max(0, (expressed(p, 'conformity') - 50) / 6) * ease);
           result(ctx, 'strangers_ask', `${group.length} strangers joined the tribe.`, 'good', group.map((p) => p.id));
         },
       },
@@ -406,6 +438,18 @@ export const EVENTS: EventDef[] = [
         label: 'Send them on', detail: 'Nothing changes.',
         apply(ctx) {
           result(ctx, 'strangers_ask', 'The strangers were sent on their way.', 'neutral');
+        },
+      },
+      {
+        label: 'Take them as slaves', detail: 'They came for shelter. The tribe gains hands that have no say. The cooperative will be ashamed, and word will travel.',
+        blocked: (s) => (keepsSlaves(s) ? null : 'The tribe does not keep slaves.'),
+        apply(ctx) {
+          const { s } = ctx;
+          const group = captives(ctx, ctx.rng.int(4, 6));
+          for (const p of members(s)) p.approval = clamp(p.approval - Math.max(0, (expressed(p, 'cooperation') - 50) / 5));
+          s.enmity = clamp(s.enmity + 6);
+          fact(ctx, { type: 'captured', ref: 'strangers_ask', who: group.map((p) => p.id), amount: group.length, tone: 'neutral', text: `${group.length} strangers who asked for shelter were seized.` });
+          result(ctx, 'strangers_ask', `The strangers were seized and made slaves.`, 'neutral', group.map((p) => p.id));
         },
       },
     ],
@@ -552,11 +596,70 @@ export const EVENTS: EventDef[] = [
       die(ctx, killer, 'violence', `${killer.name} was put to death for trying to kill the leader.`);
     },
   },
+  {
+    id: 'slave_revolt', title: 'The slaves rise', kind: 'power',
+    text: (s) => `${restless(s).length} of the tribe's slaves have had enough, and the rest are watching. The tribe could muster a strength of ${Math.round(defenceStrength(s))} against their ${Math.round(slaveStrength(s))}.`,
+    // Slaves rise when enough of them are neither frightened nor reconciled, and the more so the more they are against the free.
+    weight: (s) => {
+      const angry = restless(s).length;
+      return angry >= 3 ? 0.5 + (6 * angry) / Math.max(1, members(s).length) : 0;
+    },
+    choices: [
+      {
+        label: 'Put it down', detail: 'The tribe fights its own slaves. If it wins, they will be too afraid to try again for a long time.',
+        apply(ctx) {
+          const { s, rng } = ctx;
+          const ratio = (defenceStrength(s) / Math.max(0.5, slaveStrength(s))) * (0.8 + rng.next() * 0.4);
+          const risen = rng.shuffle(restless(s));
+          if (ratio >= 1) {
+            const dead = risen.slice(0, rng.int(1, 3));
+            for (const p of dead) die(ctx, p, 'violence', `${p.name}, a slave, was killed when the rising was put down.`);
+            for (const p of slaves(s)) p.fear = clamp(p.fear + 30);
+            return result(ctx, 'slave_revolt', `The rising was put down. ${dead.length} of the slaves died, and the rest have been shown what happens.`, 'neutral', dead.map((p) => p.id));
+          }
+          const fighters = rng.shuffle(members(s).filter((p) => years(p) < 55 && p.id !== s.leaderId));
+          for (const p of fighters.slice(0, rng.int(1, 3))) die(ctx, p, 'violence', `${p.name} was killed in the slaves' rising.`);
+          if (ratio < 0.5 && slaves(s).filter(isAdult).length > members(s).length) {
+            s.ending = { kind: 'slave_revolt', quarter: s.quarter, text: 'The slaves outnumbered those who owned them, and were no longer afraid. They rose, and the tribe that had held them was theirs by morning. Your government is over.' };
+            return result(ctx, 'slave_revolt', 'The tribe could not hold the people it had taken.', 'bad');
+          }
+          const gone = [...risen, ...dependants(s, risen)];
+          const lost = loseFood(s, 0.3);
+          fact(ctx, { type: 'escaped', who: gone.map((p) => p.id), amount: gone.length, tone: 'bad', text: `${gone.length} slaves broke out and were gone.` });
+          removePeople(s, gone.map((p) => p.id));
+          mood(s, -6);
+          result(ctx, 'slave_revolt', `The tribe could not put the rising down. The slaves who rose broke out, taking ${lost} food with them.`, 'bad');
+        },
+      },
+      {
+        label: 'Offer them a place in the tribe', detail: 'Those who rose become members. Those who own them, and those who like things as they are, will not forgive it quickly.',
+        apply(ctx) {
+          const { s } = ctx;
+          const risen = restless(s);
+          for (const p of members(s)) p.approval = clamp(p.approval - 3 - Math.max(0, (expressed(p, 'conformity') - 50) / 6));
+          release(ctx, [...risen, ...dependants(s, risen)], 'revolt', `${risen.length} slaves who rose were taken in as members of the tribe.`);
+          result(ctx, 'slave_revolt', 'The rising ended without blood. The slaves who rose are members now.', 'neutral');
+        },
+      },
+      {
+        label: 'Let them go', detail: 'Those who rose leave with their children. The tribe is smaller, and nobody dies.',
+        apply(ctx) {
+          const { s } = ctx;
+          const risen = restless(s);
+          const gone = [...risen, ...dependants(s, risen)];
+          fact(ctx, { type: 'escaped', who: gone.map((p) => p.id), amount: gone.length, tone: 'bad', text: `${gone.length} slaves were allowed to walk away.` });
+          removePeople(s, gone.map((p) => p.id));
+          mood(s, -2);
+          result(ctx, 'slave_revolt', 'The slaves who rose were let go.', 'neutral');
+        },
+      },
+    ],
+  },
 ];
 
 /** The share of adults who would stand with the government: those who approve, and those too afraid not to. */
 export function support(s: GameState): number {
-  const grown = adults(s).filter((p) => p.id !== s.leaderId);
+  const grown = members(s).filter((p) => p.id !== s.leaderId);
   if (!grown.length) return 1;
   return grown.filter((p) => p.approval >= 50 || p.fear >= 55).length / grown.length;
 }

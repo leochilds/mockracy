@@ -1,4 +1,5 @@
 import { setWorldConstructor, World } from '@cucumber/cucumber';
+import { defenceStrength } from '../../src/content/events';
 import { newGame, step, type Action, type Fact, type GameState } from '../../src/sim';
 
 /** Recursively freeze, so any attempt to modify a past state throws. */
@@ -48,7 +49,10 @@ export class GameWorld extends World {
     this.seen.push(...this.state.facts);
   }
 
-  /** End quarters, taking the first option of any event that comes up. */
+  /**
+   * End quarters, taking the first option of any event that comes up. The exception is a raid the
+   * tribe can see it would lose: it pays the raiders off, as anyone reading the numbers would.
+   */
   pass(quarters: number) {
     for (let i = 0; i < quarters; i++) {
       if (this.state.phase === 'ended') return;
@@ -60,7 +64,11 @@ export class GameWorld extends World {
         });
       }
       this.act({ type: 'EndQuarter' });
-      while (this.state.phase === 'event') this.act({ type: 'ResolveEvent', choice: 0 });
+      while (this.state.phase === 'event') {
+        const e = this.state.pendingEvent!;
+        const hopeless = e.id === 'rival_raid' && defenceStrength(this.state) < e.data.strength;
+        this.act({ type: 'ResolveEvent', choice: hopeless ? 1 : 0 });
+      }
     }
   }
 }

@@ -57,6 +57,6 @@ export const STRATEGIES: Record<string, Strategy> = {
       'guards', 'chiefs_judgement', 'tribute', 'warrior_training', 'organised_hunts', 'raiding', 'exile', 'seasonal_camps',
       'food_stores', 'crops', 'permanent_settlement', 'palisade', 'closed',
     ]),
-    event: (s) => (s.pendingEvent!.id === 'challenger' ? prefer(s, [1, 0]) : s.pendingEvent!.id === 'rival_raid' ? 0 : cautious(s)),
+    event: (s) => (s.pendingEvent!.id === 'challenger' ? prefer(s, [1, 0]) : s.pendingEvent!.id === 'rival_raid' ? (defenceStrength(s) >= s.pendingEvent!.data.strength * 0.85 ? 0 : 1) : cautious(s)),
   },
 };

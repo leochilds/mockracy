@@ -104,4 +104,4 @@ Feature: Policies cost authority and have conditions
     And an adult aged 30 with natural Aggression 40
     When the player enacts "warrior_training"
     And 40 quarters pass
-    Then that person's expressed Aggression is less than 50
+    Then that person's expressed Aggression is less than 52

@@ -12,7 +12,7 @@ export function blankPerson(id: number, sex: Sex, age: number, nature: Traits, n
     nature, nurture: zeroTraits(),
     approval: 55, fear: 8, health: 90, hunger: 0,
     role: age >= ADULT_AGE ? 'forage' : 'child',
-    lastBirthQuarter: -99, outsider: false, offences: 0,
+    lastBirthQuarter: -99, outsider: false, offences: 0, status: 'free', boundSince: -1,
   };
 }
 
@@ -74,7 +74,7 @@ export function newGame(seed: number): GameState {
     version: 1, seed, rng: 0,
     quarter: 0, phase: 'chooseGovernance', governance: null, leaderId: null,
     people, nextId,
-    food: Math.round(people.length * 1.2), materials: 10, herd: 0, game: 70, authority: 6,
+    food: Math.round(people.length * 1.2), materials: 10, herd: 0, game: 70, enmity: 15, authority: 6,
     policies: POLICIES.filter((p) => p.initial).map((p) => p.id),
     pendingEvent: null,
     temperament, baseline: zeroTraits(),

@@ -67,20 +67,20 @@ export function TribeField({ state, lens, shade, highlight, selected, onSelect }
             {home.members.map((p) => {
               const v = Math.round(lensValue(p, lens));
               const told = shade ? shade.describe(p) : `${label}: ${v}`;
-              const cls = ['dot', highlight && !highlight.has(p.id) ? 'dot-faded' : '', isAdult(p) ? 'dot-adult' : 'dot-child', p.id === state.leaderId ? 'dot-leader' : '', p.id === selected ? 'dot-selected' : ''].join(' ');
+              const cls = ['dot', highlight && !highlight.has(p.id) ? 'dot-faded' : '', isAdult(p) ? 'dot-adult' : 'dot-child', p.id === state.leaderId ? 'dot-leader' : '', p.status === 'slave' ? 'dot-slave' : p.status === 'newcomer' ? 'dot-newcomer' : '', p.id === selected ? 'dot-selected' : ''].join(' ');
               return (
                 <button
                   key={p.id}
                   type="button"
                   className={cls}
                   style={{ background: colours[shade ? shade.band(p) : band(v)] }}
-                  aria-label={`${p.name}, ${years(p)}, ${ROLE_LABEL[p.role]}, ${told}`}
+                  aria-label={`${p.name}, ${years(p)}, ${ROLE_LABEL[p.role]}${p.status === 'slave' ? ', slave' : p.status === 'newcomer' ? ', newcomer' : ''}, ${told}`}
                   aria-pressed={p.id === selected}
                   onClick={() => onSelect(p.id === selected ? null : p.id)}
                   {...tip(
                     <>
                       <strong>{p.name}</strong>
-                      {p.id === state.leaderId ? ' (leader)' : ''}
+                      {p.id === state.leaderId ? ' (leader)' : p.status === 'slave' ? ' (slave)' : p.status === 'newcomer' ? ' (newcomer)' : ''}
                       <br />
                       {years(p)} years, {ROLE_LABEL[p.role].toLowerCase()}
                       <br />
@@ -105,6 +105,18 @@ export function TribeField({ state, lens, shade, highlight, selected, onSelect }
           <span className="swatch swatch-leader" />
           Leader
         </span>
+        {state.people.some((p) => p.status === 'slave') && (
+          <span className="legend-item">
+            <span className="swatch swatch-slave" />
+            Slave
+          </span>
+        )}
+        {state.people.some((p) => p.status === 'newcomer') && (
+          <span className="legend-item">
+            <span className="swatch swatch-newcomer" />
+            Newcomer
+          </span>
+        )}
         <span className="legend-note">Small circles are children. Each cluster is a household.</span>
       </div>
     </div>

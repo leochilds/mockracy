@@ -1,5 +1,5 @@
 import { obeyChance, person, violenceChance, years, type GameState } from '../sim';
-import { ROLE_LABEL } from './text';
+import { ROLE_LABEL, when } from './text';
 import { TraitRadar } from './TraitRadar';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
@@ -27,6 +27,7 @@ export function PersonCard({ state, id, onClose }: { state: GameState; id: numbe
             {years(p)} years old, {ROLE_LABEL[p.role].toLowerCase()}
             {p.id === state.leaderId ? ', leader of the tribe' : ''}
             {p.outsider ? ', came from outside' : ''}
+            {p.status === 'slave' ? `. A slave of the tribe since ${when(p.boundSince).toLowerCase()}: no say, and everything they gather is the tribe\u2019s` : p.status === 'newcomer' ? `. A newcomer since ${when(p.boundSince).toLowerCase()}: not yet a member, so no say` : ''}
           </p>
         </div>
         <button type="button" className="btn btn-quiet" onClick={onClose} aria-label="Close">Close</button>

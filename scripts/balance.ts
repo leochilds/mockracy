@@ -22,6 +22,11 @@ export function ledger(g: Played) {
     if (f.type === 'left') add(`left:${f.ref}`, f.who?.length ?? 1);
     if (f.type === 'exiled') add(`exiled:${f.ref}`, f.who?.length ?? 1);
     if (f.type === 'succession') add(`succession:${f.ref ?? 'natural'}`);
+    if (f.type === 'captured' || f.type === 'escaped' || f.type === 'taken' || f.type === 'freed' || f.type === 'admitted') add(f.type, f.who?.length ?? 1);
+    if (f.type === 'enslaved') add(`enslaved:${f.ref}`, f.who?.length ?? 1);
+    if (f.type === 'event' && f.ref === 'rival_raid') add('raids');
+    if (f.type === 'event' && f.ref === 'slave_revolt') add('risings');
+    if (f.type === 'event_result' && f.ref === 'rival_raid') add(f.tone === 'good' ? 'raids won' : f.tone === 'bad' ? 'raids lost' : 'raids bought off or fled');
   }
   return out;
 }
@@ -40,6 +45,8 @@ if (process.argv[1]?.endsWith('balance.ts')) {
     if (won.length) console.log(`  completed in seasons: quartile ${q(won, 0.25)}, median ${q(won, 0.5)}, quartile ${q(won, 0.75)}`);
     const lastEnact = all.map((g) => { let qq = 0, last = 0; for (const a of g.actions) { if (a.type === 'EndQuarter') qq++; if (a.type === 'EnactPolicy') last = qq; } return last / Math.max(1, g.state.quarter); });
     console.log(`  last policy enacted at ${Math.round(q(lastEnact, 0.5) * 100)}% of the way through the game (median)`);
+    const owned = all.map((g) => g.state.people.filter((p) => p.status === 'slave').length);
+    console.log(`  slaves at the end: median ${q(owned, 0.5)}, most ${Math.max(...owned)}; enmity at the end: median ${q(all.map((g) => g.state.enmity), 0.5)}`);
     console.log(`  median population at season 20/40/80/120: ${at(20)} / ${at(40)} / ${at(80)} / ${at(120)}`);
     console.log(`  per game: ${Object.entries(totals).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ')}`);
   }

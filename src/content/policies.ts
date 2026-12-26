@@ -260,6 +260,67 @@ export const POLICIES: PolicyDef[] = [
     approval: { byTrait: { aggression: 8, cooperation: -8 } },
   },
 
+  // ---- Belonging ----
+  {
+    id: 'joiners_are_members', name: 'Whoever joins is one of us', category: 'Belonging', group: 'membership', initial: true,
+    description: 'A stranger who is let in is a member of the tribe from that day, with the same say as anyone.',
+    cost: 5,
+  },
+  {
+    id: 'membership_trial', name: 'Trial for newcomers', category: 'Belonging', group: 'membership',
+    description: 'Those who join live with the tribe as newcomers, with no say. After two years without offence they face a trial each spring; the bold and hard-working pass it and become members.',
+    cost: 9, requires: { minPop: 35 },
+    effects: { trial: 1 }, nurture: { conformity: 3, boldness: 3 },
+    approval: { byTrait: { conformity: 6, curiosity: -3 } },
+  },
+  {
+    id: 'members_by_birth', name: 'Only those born here belong', category: 'Belonging', group: 'membership',
+    description: 'Strangers may live with the tribe but never have a say in it. Their children, born here, are members.',
+    cost: 9, requires: { minPop: 35 },
+    effects: { bornOnly: 1 }, nurture: { conformity: 5, curiosity: -3 },
+    approval: { byTrait: { conformity: 8, curiosity: -5, cooperation: -3 } },
+  },
+  {
+    id: 'no_slaves', name: 'No one is owned', category: 'Belonging', group: 'slavery', initial: true,
+    description: 'Nobody in the tribe belongs to anyone else. Returning to this frees every slave.',
+    cost: 8,
+  },
+  {
+    id: 'captive_slaves', name: 'Captives are kept as slaves', category: 'Belonging', group: 'slavery',
+    description: 'People taken on raids, and raiders beaten off, are kept and put to work. They must be fed and held; they have no say and do not fight. Everything they gather is the tribe\u2019s.',
+    cost: 10, requires: { minPop: 35 },
+    effects: { captives: 1 }, fear: 2, nurture: { aggression: 4, cooperation: -4 },
+    approval: { base: -1, byTrait: { aggression: 5, cooperation: -6 } },
+  },
+  {
+    id: 'bondage_wide', name: 'Anyone can be made a slave', category: 'Belonging', group: 'slavery',
+    description: 'Captives are kept, and so are the tribe\u2019s own: killers and repeat offenders are made slaves instead of being cast out, and a starving household may bind itself to the tribe to be fed.',
+    cost: 14, requires: { minPop: 50 },
+    effects: { captives: 1, bondage: 1 }, fear: 6, nurture: { aggression: 4, cooperation: -6, conformity: 4 },
+    approval: { base: -4, byTrait: { aggression: 4, cooperation: -8, conformity: 3 } },
+  },
+  {
+    id: 'free_birth', name: 'Children of slaves are born free', category: 'Belonging',
+    description: 'Nobody is born a slave. A slave\u2019s child is a member of the tribe from birth.',
+    cost: 8, requires: { anyOf: ['captive_slaves', 'bondage_wide'] },
+    effects: { freeBirth: 1 },
+    approval: { byTrait: { cooperation: 4, aggression: -3 } },
+  },
+  {
+    id: 'earned_freedom', name: 'Slaves can earn a place', category: 'Belonging',
+    description: 'A slave who serves five years without offence is taken in as a member, with their young children. Slaves with something to hope for are easier to hold.',
+    cost: 9, requires: { anyOf: ['captive_slaves', 'bondage_wide'] },
+    effects: { manumit: 1 },
+    approval: { byTrait: { cooperation: 4, conformity: -4 } },
+  },
+  {
+    id: 'slaves_eat_last', name: 'Slaves eat last', category: 'Belonging',
+    description: 'When food is short, members are fed first and slaves get what is left. Hungry slaves work worse, run, and rise.',
+    cost: 6, requires: { anyOf: ['captive_slaves', 'bondage_wide'] },
+    effects: { slavesLast: 1 },
+    approval: { base: 2, byTrait: { cooperation: -5, aggression: 3 } },
+  },
+
   // ---- Governance ----
   {
     id: 'council', name: 'Council of elders', category: 'Governance',
@@ -285,5 +346,6 @@ export const CATEGORIES = [
   'Family and upbringing',
   'Belief and custom',
   'Outsiders',
+  'Belonging',
   'Governance',
 ];

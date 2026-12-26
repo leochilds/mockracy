@@ -1,6 +1,6 @@
 import { EVENT_BY_ID, EVENTS } from '../content/events';
 import { GOVERNANCE } from '../content/governance';
-import { adults, eff, expressed, fact, measured, type Ctx } from './util';
+import { eff, expressed, fact, measured, members, type Ctx } from './util';
 
 /** Raise an event. Events without choices, or ones the tribe is prepared for, resolve at once. */
 export function triggerEvent(ctx: Ctx, id: string, given?: Record<string, number>): void {
@@ -39,7 +39,7 @@ export function resolveEvent(ctx: Ctx, choice: number): void {
 
 /** People who might move against the government: aggressive, bold and unhappy. */
 export function conspirators(ctx: Ctx['s']) {
-  return adults(ctx).filter((p) => p.id !== ctx.leaderId && expressed(p, 'aggression') > 60 && expressed(p, 'boldness') > 60 && p.approval < 35 && p.fear < 75);
+  return members(ctx).filter((p) => p.id !== ctx.leaderId && expressed(p, 'aggression') > 60 && expressed(p, 'boldness') > 60 && p.approval < 35 && p.fear < 75);
 }
 
 /** Each quarter: a plot if one is ripe, otherwise perhaps something from the wider world. */
