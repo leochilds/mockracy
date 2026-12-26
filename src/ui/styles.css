@@ -86,10 +86,10 @@ select, input { border: 1.5px solid var(--line); border-radius: 8px; padding: 5p
 .key-bar { width: 16px; height: 8px; border-radius: 0 4px 4px 0; }
 .key-dot { width: 10px; height: 10px; border-radius: 50%; }
 .key-tick { width: 2px; height: 14px; background: var(--ink); }
-.trait-row { display: grid; grid-template-columns: 96px 1fr 104px; align-items: center; gap: 10px; padding: 3px 0; border-radius: 6px; }
+.trait-row { display: grid; grid-template-columns: 96px 1fr 132px; align-items: center; gap: 10px; padding: 3px 0; border-radius: 6px; }
 .trait-name { font-size: 0.9rem; }
 .trait-svg { width: 100%; height: auto; display: block; overflow: visible; }
-.trait-value { font-weight: 700; font-variant-numeric: tabular-nums; font-size: 0.92rem; }
+.trait-value { white-space: nowrap; font-weight: 700; font-variant-numeric: tabular-nums; font-size: 0.92rem; }
 .trait-value small { font-weight: 400; color: var(--ink-2); }
 .history-svg { width: 100%; height: auto; display: block; margin-top: 8px; }
 .axis { font-size: 11px; fill: #666; font-family: inherit; }

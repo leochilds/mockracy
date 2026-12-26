@@ -39,7 +39,7 @@ export function resolveEvent(ctx: Ctx, choice: number): void {
 
 /** People who might move against the government: aggressive, bold and unhappy. */
 export function conspirators(ctx: Ctx['s']) {
-  return adults(ctx).filter((p) => p.id !== ctx.leaderId && expressed(p, 'aggression') > 60 && expressed(p, 'boldness') > 60 && p.approval < 35);
+  return adults(ctx).filter((p) => p.id !== ctx.leaderId && expressed(p, 'aggression') > 60 && expressed(p, 'boldness') > 60 && p.approval < 35 && p.fear < 75);
 }
 
 /** Each quarter: a plot if one is ripe, otherwise perhaps something from the wider world. */
@@ -50,8 +50,9 @@ export function drawEvent(ctx: Ctx): void {
     const chance = Math.min(0.35, 0.04 * plotters.length * GOVERNANCE[s.governance].plotFactor * Math.max(0.2, 1 + eff(s, 'plots')));
     if (rng.chance(chance)) {
       const who = rng.pick(plotters);
-      // The frightened do not challenge in the open.
-      return triggerEvent(ctx, who.fear >= 40 ? 'assassin' : 'challenger', { who: who.id });
+      // The frightened do not challenge in the open, and many of them never act at all.
+      if (who.fear < 40) return triggerEvent(ctx, 'challenger', { who: who.id });
+      if (rng.chance(0.5)) return triggerEvent(ctx, 'assassin', { who: who.id });
     }
   }
   if (!rng.chance(0.45)) return;

@@ -62,9 +62,9 @@ export const upkeep = (s: GameState) => s.policies.reduce((a, id) => a + (POLICY
 export function authorityIncome(s: GameState): number {
   const grown = adults(s);
   let income = 0;
-  if (s.governance === 'elder') income = 1.5 + (avg(grown.map((p) => expressed(p, 'conformity'))) / 100) * 5;
-  if (s.governance === 'leader') income = 0.5 + (avgApproval(s) / 100) * 8;
-  if (s.governance === 'strongest') income = 2 + (avgFear(s) / 100) * 9;
+  if (s.governance === 'elder') income = 1.5 + (avg(grown.map((p) => expressed(p, 'conformity'))) / 100) * 4.5;
+  if (s.governance === 'leader') income = 0.5 + (avgApproval(s) / 100) * 6.5;
+  if (s.governance === 'strongest') income = 2 + (avgFear(s) / 100) * 8;
   return round1(income + eff(s, 'authority'));
 }
 
