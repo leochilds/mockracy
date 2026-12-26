@@ -1,0 +1,26 @@
+# Mockracy
+
+A society simulation game. The player enacts policies; a population of individually simulated
+people changes how it behaves through nature (inherited traits) and nurture (policy, upbringing).
+
+## Conventions
+- **Story first.** Every game rule has a Gherkin scenario in `features/` written before the code.
+  Run with `npm run stories`. Step definitions are in `features/steps/`.
+- **Pure core.** `src/sim` and `src/content` never import React or touch the browser, the clock
+  or globals. The only entry point is `step(state, action) -> state` in `src/sim/step.ts`.
+  `step` must not modify its input (stories run against frozen states).
+- **Randomness is state.** The seed is fixed when the game is created. The generator's position
+  is `state.rng`. Never use `Math.random()` in `src/sim` or `src/content`.
+- **Playthroughs are logs.** A game is `seed + actions`. `replay(seed, actions)` rebuilds it.
+  Bugs are reproduced by exporting a playthrough into `tests/playthroughs/`.
+- **Facts explain outcomes.** Rules push `Fact`s; `state.facts` holds those from the latest
+  action. The interface and the stories both read them.
+- **Content is data.** Policies, governance forms and events live in `src/content`.
+- Each turn is one quarter. Ages are stored in quarters.
+
+## Commands
+`npm run check` (types, stories, unit tests) · `npm run e2e` (Playwright) · `npm run dev` ·
+`npm run sim -- --seeds 50` (balance report) · `npm run replay -- <file>`
+
+## Workflow
+Feature branches, merged to `main` without review. `main` deploys to GitHub Pages.

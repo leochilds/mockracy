@@ -1,0 +1,54 @@
+import { setWorldConstructor, World } from '@cucumber/cucumber';
+import { newGame, step, type Action, type GameState } from '../../src/sim';
+
+/** Recursively freeze, so any attempt to modify a past state throws. */
+export function deepFreeze<T>(o: T): T {
+  if (o && typeof o === 'object' && !Object.isFrozen(o)) {
+    Object.freeze(o);
+    for (const v of Object.values(o as object)) deepFreeze(v);
+  }
+  return o;
+}
+
+export class GameWorld extends World {
+  state!: GameState;
+  other?: GameState;
+  seed = 0;
+  actions: Action[] = [];
+  past: { state: GameState; json: string }[] = [];
+  /** The person a scenario is talking about ("that person"). */
+  subject = 0;
+  /** Named values a scenario wants to compare later. */
+  notes: Record<string, number> = {};
+
+  start(seed: number) {
+    this.seed = seed;
+    this.actions = [];
+    this.past = [];
+    this.state = deepFreeze(newGame(seed));
+  }
+
+  /** Replace the state directly, for scenarios that set up a particular situation. */
+  edit(change: (s: GameState) => void) {
+    const s = structuredClone(this.state);
+    change(s);
+    this.state = deepFreeze(s);
+  }
+
+  act(action: Action) {
+    this.past.push({ state: this.state, json: JSON.stringify(this.state) });
+    this.actions.push(action);
+    this.state = deepFreeze(step(this.state, action));
+  }
+
+  /** End quarters, taking the first option of any event that comes up. */
+  pass(quarters: number) {
+    for (let i = 0; i < quarters; i++) {
+      if (this.state.phase === 'ended') return;
+      this.act({ type: 'EndQuarter' });
+      while (this.state.phase === 'event') this.act({ type: 'ResolveEvent', choice: 0 });
+    }
+  }
+}
+
+setWorldConstructor(GameWorld);

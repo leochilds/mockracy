@@ -1,0 +1,175 @@
+// Core data types. Everything here is plain JSON-serialisable data.
+
+export const TRAITS = [
+  'aggression',
+  'cooperation',
+  'industry',
+  'curiosity',
+  'conformity',
+  'boldness',
+] as const;
+export type TraitName = (typeof TRAITS)[number];
+export type Traits = Record<TraitName, number>;
+
+export type Sex = 'f' | 'm';
+export type Role = 'child' | 'forage' | 'hunt' | 'fish' | 'farm' | 'herd' | 'craft' | 'guard' | 'elder';
+export type GovernanceId = 'elder' | 'leader' | 'strongest';
+export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
+export const SEASONS: Season[] = ['spring', 'summer', 'autumn', 'winter'];
+
+export interface Person {
+  id: number;
+  name: string;
+  sex: Sex;
+  /** Age in quarters. */
+  age: number;
+  motherId: number | null;
+  fatherId: number | null;
+  partnerId: number | null;
+  /** Inherited. Never changes after birth. */
+  nature: Traits;
+  /** Offset from nature, shaped by policy and experience. */
+  nurture: Traits;
+  approval: number;
+  fear: number;
+  health: number;
+  hunger: number;
+  role: Role;
+  lastBirthQuarter: number;
+  /** True if the person joined from outside the tribe. */
+  outsider: boolean;
+}
+
+export type EndingKind = 'deposed' | 'voted_out' | 'coup' | 'assassinated' | 'overrun' | 'dissolved' | 'era_complete';
+
+export interface Ending {
+  kind: EndingKind;
+  quarter: number;
+  text: string;
+}
+
+export interface QuarterSummary {
+  quarter: number;
+  population: number;
+  food: number;
+  approval: number;
+  fear: number;
+  fed: number;
+  authority: number;
+  traits: Traits;
+}
+
+export interface PendingEvent {
+  id: string;
+  /** Free-form numbers and ids the event needs to resolve itself. */
+  data: Record<string, number>;
+}
+
+export interface GameState {
+  version: 1;
+  seed: number;
+  /** Position of the random number generator. Part of the state, so play is replayable. */
+  rng: number;
+  /** Quarters elapsed. Quarter 0 is the first spring. */
+  quarter: number;
+  phase: 'chooseGovernance' | 'playing' | 'event' | 'ended';
+  governance: GovernanceId | null;
+  leaderId: number | null;
+  people: Person[];
+  nextId: number;
+  food: number;
+  materials: number;
+  herd: number;
+  /** Wild game nearby, 0 to 100. Hunting depletes it. */
+  game: number;
+  authority: number;
+  /** Ids of active policies. */
+  policies: string[];
+  pendingEvent: PendingEvent | null;
+  /** Bias applied to the founders' natures: this tribe's inborn personality. */
+  temperament: Traits;
+  /** Average expressed traits at the start, for the "then and now" comparison. */
+  baseline: Traits;
+  surplusStreak: number;
+  lowApprovalStreak: number;
+  lastVoteQuarter: number;
+  /** Share of people fed last quarter, 0 to 1. */
+  lastFed: number;
+  lastProduction: number;
+  lastConsumption: number;
+  ending: Ending | null;
+  history: QuarterSummary[];
+  /** What happened as a result of the most recent action. */
+  facts: Fact[];
+}
+
+export type Action =
+  | { type: 'ChooseGovernance'; form: GovernanceId }
+  | { type: 'EnactPolicy'; id: string }
+  | { type: 'RepealPolicy'; id: string }
+  | { type: 'ResolveEvent'; choice: number }
+  | { type: 'EndQuarter' };
+
+/** A fact explains one thing that happened. Tests and the report both read these. */
+export interface Fact {
+  type: string;
+  text: string;
+  /** People involved. */
+  who?: number[];
+  /** Policy, event or cause id. */
+  ref?: string;
+  amount?: number;
+  tone?: 'good' | 'bad' | 'neutral';
+}
+
+export interface Playthrough {
+  game: 'mockracy';
+  version: 1;
+  seed: number;
+  actions: Action[];
+}
+
+export interface PolicyDef {
+  id: string;
+  name: string;
+  category: string;
+  description: string;
+  cost: number;
+  upkeep: number;
+  /** Materials spent when enacted. */
+  materialCost?: number;
+  /** Only one policy in an exclusive group can be active. Enacting one replaces the other. */
+  group?: string;
+  /** Active at the start of the game and free. */
+  initial?: boolean;
+  requires?: {
+    minPop?: number;
+    /** All of these must be active. */
+    policies?: string[];
+    /** At least one of these must be active. */
+    anyOf?: string[];
+  };
+  /** A law asks people to behave a certain way. People can defy it. */
+  law?: boolean;
+  /** Long-run push on nurtured traits, in trait points. */
+  nurture?: Partial<Traits>;
+  /** How people feel about the policy: a base, plus a weight per trait (applied to trait minus 50, over 50). */
+  approval?: { base?: number; byTrait?: Partial<Traits> };
+  /** Added to the fear people settle at. */
+  fear?: number;
+  /** Numeric modifiers read by the simulation. */
+  effects?: Record<string, number>;
+}
+
+export interface GovernanceDef {
+  id: GovernanceId;
+  name: string;
+  summary: string;
+  strengths: string;
+  risk: string;
+  authorityCap: number;
+  /** Cost multiplier per policy category. */
+  discounts: Record<string, number>;
+  baseFear: number;
+  plotFactor: number;
+}
