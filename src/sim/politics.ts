@@ -1,7 +1,7 @@
 import { GOVERNANCE } from '../content/governance';
 import { POLICY_BY_ID } from '../content/policies';
 import { TRAITS, type GameState, type GovernanceId, type Person } from './types';
-import { adults, avg, clamp, eff, expressed, fact, has, person, round1, years, type Ctx } from './util';
+import { adults, avg, clamp, eff, expressed, fact, has, measured, person, removePeople, round1, years, type Ctx } from './util';
 
 /** Who holds power under a given form of governance. */
 export function pickLeader(s: GameState, form: GovernanceId): Person | undefined {
@@ -104,4 +104,38 @@ export function succession(ctx: Ctx): void {
   }
   const how = s.governance === 'elder' ? 'As the oldest, ' : s.governance === 'leader' ? 'The tribe now looks to ' : 'After a struggle, power passed to ';
   fact(ctx, { type: 'succession', who: [next.id], tone: 'neutral', text: `${how}${next.name}${s.governance === 'elder' ? ' now speaks for the tribe' : ''}. The tribe is unsettled.` });
+}
+
+/**
+ * Under the strongest, whoever kills the leader is the leader: that is the rule of strength working
+ * as intended, not the end of it. The new master inherits the laws but not the old one's hold:
+ * half the stored authority is lost, the tribe gives them a fresh hearing, and everyone has just
+ * been shown what they are capable of.
+ */
+export function seizeByStrength(ctx: Ctx, rival: Person, how: string): void {
+  const { s } = ctx;
+  measured(ctx, ['succession'], () => {
+    const old = person(s, s.leaderId);
+    if (old && old.id !== rival.id) {
+      fact(ctx, { type: 'death', who: [old.id], ref: 'violence', tone: 'bad', text: `${old.name}, who led the tribe, ${how}.` });
+      removePeople(s, [old.id]);
+    }
+    s.leaderId = rival.id;
+    s.authority = round1(s.authority / 2);
+    s.lowApprovalStreak = 0;
+    for (const p of s.people) {
+      p.approval = Math.round(p.approval + (45 - p.approval) * 0.4);
+      p.fear = clamp(p.fear + 6);
+    }
+    rival.approval = 90;
+    rival.fear = 0;
+    fact(ctx, { type: 'succession', who: [rival.id], ref: 'strength', tone: 'neutral', text: `${rival.name} now rules by strength. Half of your stored authority went with the old leader.` });
+  });
+}
+
+/** The leader has been killed by someone who meant to. What that means depends on how the tribe is ruled. */
+export function leaderKilled(ctx: Ctx, killer: Person): void {
+  const { s } = ctx;
+  if (s.governance === 'strongest') return seizeByStrength(ctx, killer, `was killed in the night by ${killer.name}`);
+  s.ending = { kind: 'assassinated', quarter: s.quarter, text: `${killer.name} killed the leader in the night, and those who had been afraid stood aside. Your government is over.` };
 }

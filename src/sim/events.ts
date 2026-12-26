@@ -1,6 +1,6 @@
 import { EVENT_BY_ID, EVENTS } from '../content/events';
 import { GOVERNANCE } from '../content/governance';
-import { adults, eff, expressed, fact, type Ctx } from './util';
+import { adults, eff, expressed, fact, measured, type Ctx } from './util';
 
 /** Raise an event. Events without choices, or ones the tribe is prepared for, resolve at once. */
 export function triggerEvent(ctx: Ctx, id: string, given?: Record<string, number>): void {
@@ -15,7 +15,7 @@ export function triggerEvent(ctx: Ctx, id: string, given?: Record<string, number
   const data = given ?? def.setup?.(ctx) ?? {};
   if (def.auto) {
     fact(ctx, { type: 'event', ref: id, text: def.title, tone: 'neutral' });
-    def.auto(ctx, data);
+    measured(ctx, ['event_result'], () => def.auto!(ctx, data));
     return;
   }
   s.pendingEvent = { id, data };
@@ -34,7 +34,7 @@ export function resolveEvent(ctx: Ctx, choice: number): void {
   s.pendingEvent = null;
   s.phase = 'playing';
   fact(ctx, { type: 'event_choice', ref: pending.id, amount: choice, text: option.label, tone: 'neutral' });
-  option.apply(ctx, pending.data);
+  measured(ctx, ['event_result'], () => option.apply(ctx, pending.data));
 }
 
 /** People who might move against the government: aggressive, bold and unhappy. */

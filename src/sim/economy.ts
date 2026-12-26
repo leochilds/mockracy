@@ -1,5 +1,5 @@
 import type { Person, Role, Season } from './types';
-import { ELDER_AGE, avg, clamp, eff, expressed, fact, has, householdOf, isAdult, round1, season, years, type Ctx } from './util';
+import { ELDER_AGE, avg, clamp, eff, expressed, fact, has, measured, householdOf, isAdult, round1, season, years, type Ctx } from './util';
 import { obeys } from './behaviour';
 
 const FORAGE: Record<Season, number> = { spring: 1.0, summer: 1.35, autumn: 1.3, winter: 0.45 };
@@ -118,6 +118,7 @@ export function shareFraction(ctx: Ctx, p: Person, defiers: number[]): number {
 /** Share, eat, and store what is left. Sets everyone's hunger. */
 export function distribute(ctx: Ctx, harvest: Harvest): void {
   const { s } = ctx;
+  const foodBefore = s.food;
   const byId = new Map(s.people.map((p) => [p.id, p]));
   const homes = new Map<number, { members: Person[]; store: number }>();
   for (const p of s.people) {
@@ -187,7 +188,7 @@ export function distribute(ctx: Ctx, harvest: Harvest): void {
   s.lastConsumption = round1(eatenTotal);
 
   fact(ctx, {
-    type: 'food', amount: s.lastProduction, tone: 'neutral',
+    type: 'food', amount: s.lastProduction, tone: 'neutral', impact: { food: Math.round(s.food - foodBefore) },
     text: `The tribe brought in ${Math.round(harvest.total)} food and ate ${Math.round(eatenTotal)}; ${Math.round(spoiled)} spoiled or was left behind, and ${Math.round(s.food)} is stored.`,
   });
   const hungry = s.people.filter((p) => p.hunger > 30).map((p) => p.id);
@@ -197,13 +198,15 @@ export function distribute(ctx: Ctx, harvest: Harvest): void {
   }
 
   if (has(s, 'feasts') && season(s) === 'autumn' && s.food >= s.people.length * 0.8) {
-    s.food = round1(s.food - s.people.length * 0.3);
-    for (const p of s.people) p.approval = clamp(p.approval + 6);
-    fact(ctx, { type: 'feast', ref: 'feasts', tone: 'good', text: 'The tribe held its autumn feast.' });
+    measured(ctx, ['feast'], () => {
+      s.food = round1(s.food - s.people.length * 0.3);
+      for (const p of s.people) p.approval = clamp(p.approval + 6);
+      fact(ctx, { type: 'feast', ref: 'feasts', tone: 'good', text: 'The tribe held its autumn feast.' });
+    });
   }
   if (has(s, 'trade') && s.lastFed < 0.9 && s.materials >= 5) {
     s.materials = round1(s.materials - 5);
     s.food = round1(s.food + 6);
-    fact(ctx, { type: 'trade', ref: 'trade', tone: 'neutral', text: 'The tribe traded materials to its neighbours for food.' });
+    fact(ctx, { type: 'trade', ref: 'trade', tone: 'neutral', impact: { materials: -5, food: 6 }, text: 'The tribe traded materials to its neighbours for food.' });
   }
 }

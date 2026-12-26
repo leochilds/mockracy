@@ -113,3 +113,28 @@ Then('fewer than {int} {string} facts were recorded along the way', function (th
   const count = this.seen.filter((f) => f.type === type).length;
   assert.ok(count < n, `found ${count}`);
 });
+
+function impactOf(world: GameWorld, type: string, key: string): number {
+  const f = world.state.facts.find((x) => x.type === type);
+  assert.ok(f, `no ${type} fact among: ${world.state.facts.map((x) => x.type).join(', ')}`);
+  return (f.impact as Record<string, number> | undefined)?.[key] ?? 0;
+}
+
+Given('the food stock is noted', function (this: GameWorld) {
+  this.notes.food = this.state.food;
+});
+
+Then('the {string} fact has an impact of {int} on {word}', function (this: GameWorld, type: string, n: number, key: string) {
+  assert.equal(impactOf(this, type, key), n);
+});
+
+Then('the {string} fact has a negative impact on {word}', function (this: GameWorld, type: string, key: string) {
+  assert.ok(impactOf(this, type, key) < 0, `impact is ${impactOf(this, type, key)}`);
+});
+
+Then("the {string} fact's impact on food matches the change in the food stock", function (this: GameWorld, type: string) {
+  const f = this.seen.filter((x) => x.type === type).pop()!;
+  const others = this.seen.filter((x) => x !== f).reduce((a, x) => a + (x.impact?.food ?? 0), 0);
+  const change = this.state.food - this.notes.food;
+  assert.ok(Math.abs((f.impact?.food ?? 0) + others - change) <= 1.5, `impact ${f.impact?.food}, others ${others}, change ${change}`);
+});

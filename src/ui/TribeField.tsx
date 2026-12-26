@@ -1,9 +1,10 @@
 import { useMemo } from 'react';
-import { TRAITS, expressed, householdOf, isAdult, years, type GameState, type Person, type TraitName } from '../sim';
+import { TRAITS, expressed, householdOf, isAdult, years, type GameState, type Person } from '../sim';
+import { ramp, type Lens } from './colours';
 import { ROLE_LABEL, TRAIT_LABEL } from './text';
 import { useTip } from './Tip';
 
-export type Lens = 'approval' | 'fear' | 'hunger' | TraitName;
+export type { Lens } from './colours';
 export const LENSES: { id: Lens; label: string }[] = [
   { id: 'approval', label: 'Approval' },
   { id: 'fear', label: 'Fear' },
@@ -11,8 +12,6 @@ export const LENSES: { id: Lens; label: string }[] = [
   ...TRAITS.map((t) => ({ id: t as Lens, label: TRAIT_LABEL[t] })),
 ];
 
-// One hue, light to dark: more of the thing is darker.
-export const RAMP = ['#cce3fd', '#84b9f3', '#338ced', '#1b64be', '#0e3d7e'];
 const BANDS = ['0\u201319', '20\u201339', '40\u201359', '60\u201379', '80\u2013100'];
 
 export function lensValue(p: Person, lens: Lens): number {
@@ -45,6 +44,7 @@ export function TribeField({ state, lens, selected, onSelect }: Props) {
   }, [state]);
 
   const label = LENSES.find((l) => l.id === lens)!.label;
+  const colours = ramp(lens);
   return (
     <div>
       <div className="field" aria-label={`The tribe, shaded by ${label}`}>
@@ -58,7 +58,7 @@ export function TribeField({ state, lens, selected, onSelect }: Props) {
                   key={p.id}
                   type="button"
                   className={cls}
-                  style={{ background: RAMP[band(v)] }}
+                  style={{ background: colours[band(v)] }}
                   aria-label={`${p.name}, ${years(p)}, ${ROLE_LABEL[p.role]}, ${label} ${v}`}
                   aria-pressed={p.id === selected}
                   onClick={() => onSelect(p.id === selected ? null : p.id)}
@@ -80,7 +80,7 @@ export function TribeField({ state, lens, selected, onSelect }: Props) {
       </div>
       <div className="legend" aria-hidden="true">
         <span className="legend-title">{label}</span>
-        {RAMP.map((c, i) => (
+        {colours.map((c, i) => (
           <span className="legend-item" key={c}>
             <span className="swatch" style={{ background: c }} />
             {BANDS[i]}

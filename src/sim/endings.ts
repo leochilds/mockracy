@@ -1,4 +1,4 @@
-import { avgApproval } from './politics';
+import { avgApproval, avgFear } from './politics';
 import type { Ending } from './types';
 import { adults, expressed, fact, has, type Ctx } from './util';
 
@@ -26,19 +26,26 @@ export function checkEndings(ctx: Ctx, quarterEnded: boolean): void {
 
   if (!s.ending && quarterEnded) {
     const approval = avgApproval(s);
-    const limit = s.governance === 'leader' ? 30 : s.governance === 'elder' ? 22 : 0;
-    const patience = s.governance === 'leader' ? 6 : 8;
-    s.lowApprovalStreak = approval < limit ? s.lowApprovalStreak + 1 : 0;
-    if (s.lowApprovalStreak === patience - 2) fact(ctx, { type: 'warning', tone: 'bad', text: 'The tribe has all but stopped listening to its leader. This cannot go on much longer.' });
-    if (s.lowApprovalStreak >= patience) end(ctx, 'deposed', 'The tribe stopped listening. One morning the families simply chose someone else, and your government was over.');
+    const strongest = s.governance === 'strongest';
+    // The strongest need not be liked, but must be feared. Hated and unfeared, the tribe rises.
+    const lost = strongest ? approval < 25 && avgFear(s) < 30 : approval < (s.governance === 'leader' ? 30 : 22);
+    const patience = s.governance === 'elder' ? 8 : 6;
+    s.lowApprovalStreak = lost ? s.lowApprovalStreak + 1 : 0;
+    if (s.lowApprovalStreak === patience - 2) {
+      fact(ctx, { type: 'warning', tone: 'bad', text: strongest ? 'The tribe hates its ruler and has stopped being afraid. This cannot go on much longer.' : 'The tribe has all but stopped listening to its leader. This cannot go on much longer.' });
+    }
+    if (s.lowApprovalStreak >= patience) {
+      if (strongest) end(ctx, 'uprising', 'The tribe rose together against the rule of the strongest. No one took the old leader\'s place: they chose another way to live. Your government is over.');
+      else end(ctx, 'deposed', 'The tribe stopped listening. One morning the families simply chose someone else, and your government was over.');
+    }
 
     if (!s.ending && has(s, 'assembly') && s.quarter - s.lastVoteQuarter >= 8) {
       if (holdVote(ctx) < 0.5) end(ctx, 'voted_out', 'The assembly voted against you. Your government stepped down.');
     }
 
-    s.surplusStreak = s.lastFed >= 0.98 && s.food >= s.people.length * 0.25 ? s.surplusStreak + 1 : 0;
-    if (!s.ending && s.people.length >= ERA_POPULATION && has(s, 'permanent_settlement') && s.surplusStreak >= 4) {
-      end(ctx, 'era_complete', 'The tribe has become a village: settled, fed through every season, and too large for everyone to know everyone. A new era begins.');
+    if (!s.ending && s.people.length >= ERA_POPULATION) {
+      const settled = has(s, 'permanent_settlement');
+      end(ctx, 'era_complete', `${settled ? 'The tribe has become a village' : 'The tribe has become a people on the move'}: too many for everyone to know everyone, or for custom alone to hold them together. A new era begins.`);
     }
   }
 

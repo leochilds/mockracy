@@ -1,12 +1,30 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { exportPlaythrough, finalState, importPlaythrough, newGame, step, type Action, type GameState } from '../sim';
+import { exportPlaythrough, finalState, gauge, importPlaythrough, newGame, replay, step, type Action, type Fact, type GameState, type ImpactKey } from '../sim';
 
 const SAVE_KEY = 'mockracy.playthrough';
+
+/** Everything that came of the most recently ended season, including any event the player then resolved. */
+export interface Turn {
+  facts: Fact[];
+  /** The tribe's measures just before the season ended. */
+  before: Record<ImpactKey, number>;
+}
 
 interface Game {
   seed: number;
   actions: Action[];
   state: GameState;
+  turn: Turn | null;
+}
+
+/** Rebuild a game, and the report of its latest season, from the log. */
+function rebuild(seed: number, actions: Action[]): Game {
+  const last = actions.map((a) => a.type).lastIndexOf('EndQuarter');
+  if (last < 0) return { seed, actions, state: finalState(seed, actions), turn: null };
+  const states = replay(seed, actions);
+  const facts: Fact[] = [];
+  for (let i = last; i < actions.length; i++) if (actions[i].type === 'EndQuarter' || actions[i].type === 'ResolveEvent') facts.push(...states[i + 1].facts);
+  return { seed, actions, state: states[states.length - 1], turn: { facts, before: gauge(states[last]) } };
 }
 
 function load(): Game | null {
@@ -14,13 +32,13 @@ function load(): Game | null {
     const text = localStorage.getItem(SAVE_KEY);
     if (!text) return null;
     const p = importPlaythrough(text);
-    return { seed: p.seed, actions: p.actions, state: finalState(p.seed, p.actions) };
+    return rebuild(p.seed, p.actions);
   } catch {
     return null;
   }
 }
 
-const fresh = (seed: number): Game => ({ seed, actions: [], state: newGame(seed) });
+const fresh = (seed: number): Game => ({ seed, actions: [], state: newGame(seed), turn: null });
 export const randomSeed = () => Math.floor(Math.random() * 100000) + 1; // the only randomness outside the game: picking a seed
 
 /**
@@ -43,7 +61,9 @@ export function useGame() {
       const next = step(g.state, action);
       // A rejected action changes nothing, so it is not part of the playthrough.
       if (next.facts.some((f) => f.type === 'rejected')) return g;
-      return { seed: g.seed, actions: [...g.actions, action], state: next };
+      const turn =
+        action.type === 'EndQuarter' ? { facts: next.facts, before: gauge(g.state) } : action.type === 'ResolveEvent' && g.turn ? { ...g.turn, facts: [...g.turn.facts, ...next.facts] } : g.turn;
+      return { seed: g.seed, actions: [...g.actions, action], state: next, turn };
     });
   }, []);
 
@@ -55,26 +75,26 @@ export function useGame() {
   const loadText = useCallback((text: string) => {
     const p = importPlaythrough(text);
     setViewing(null);
-    setGame({ seed: p.seed, actions: p.actions, state: finalState(p.seed, p.actions) });
+    setGame(rebuild(p.seed, p.actions));
   }, []);
 
   /** Throw away everything after the point being viewed and carry on from there. */
   const resumeHere = useCallback(() => {
     if (viewing == null) return;
     setGame((g) => {
-      const actions = g.actions.slice(0, viewing);
-      return { seed: g.seed, actions, state: finalState(g.seed, actions) };
+      return rebuild(g.seed, g.actions.slice(0, viewing));
     });
     setViewing(null);
   }, [viewing]);
 
-  const shown = useMemo(
-    () => (viewing == null ? game.state : finalState(game.seed, game.actions.slice(0, viewing))),
-    [game, viewing],
-  );
+  const shown = useMemo(() => (viewing == null ? game : rebuild(game.seed, game.actions.slice(0, viewing))), [game, viewing]);
 
   return {
-    state: shown,
+    state: shown.state,
+    turn: shown.turn,
+    /** How many decisions lead to the state being shown. */
+    at: shown.actions.length,
+    lastAction: shown.actions[shown.actions.length - 1]?.type ?? null,
     live: viewing == null,
     seed: game.seed,
     actions: game.actions,

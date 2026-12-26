@@ -78,7 +78,7 @@ export function newGame(seed: number): GameState {
     policies: POLICIES.filter((p) => p.initial).map((p) => p.id),
     pendingEvent: null,
     temperament, baseline: zeroTraits(),
-    surplusStreak: 0, lowApprovalStreak: 0, lastVoteQuarter: 0,
+    lowApprovalStreak: 0, lastVoteQuarter: 0,
     lastFed: 1, lastProduction: 0, lastConsumption: 0,
     ending: null, history: [], facts: [],
   };

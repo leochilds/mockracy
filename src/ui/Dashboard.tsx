@@ -1,19 +1,18 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { GOVERNANCE } from '../content/governance';
-import { ERA_POPULATION, authorityCap, authorityIncome, avgApproval, avgFear, conspirators, has, person, upkeep, type Fact, type GameState } from '../sim';
+import { ERA_POPULATION, authorityCap, authorityIncome, avgApproval, avgFear, conspirators, has, person, upkeep, type GameState } from '../sim';
 import { HistoryChart, TraitChart } from './Charts';
 import { EndScreen } from './EndScreen';
 import { EventModal } from './EventModal';
 import { PersonCard } from './PersonCard';
 import { PolicyPanel } from './PolicyPanel';
 import { ReplayTools, ViewingBanner } from './ReplayBar';
+import { FactList, ReportModal } from './ReportModal';
 import type { GameApi } from './store';
-import { seasonName, yearNumber } from './text';
+import { seasonName, when, yearNumber } from './text';
 import { LENSES, TribeField, type Lens } from './TribeField';
 import { useTip } from './Tip';
 
-const MARK: Record<string, string> = { good: '\u25B2', bad: '\u25BC', neutral: '\u2022' };
-const HIDDEN = new Set(['came_of_age', 'event_choice']);
 
 function Stat({ label, value, note, help }: { label: string; value: string | number; note?: string; help: string }) {
   const tip = useTip();
@@ -30,36 +29,13 @@ function watchList(s: GameState): string[] {
   const out: string[] = [];
   const plotters = conspirators(s);
   if (plotters.length) out.push(`${plotters.length} ${plotters.length === 1 ? 'person is' : 'people are'} aggressive, bold and unhappy enough to move against you: ${plotters.slice(0, 4).map((p) => p.name).join(', ')}${plotters.length > 4 ? ' and others' : ''}.`);
-  if (s.lowApprovalStreak > 0) out.push(`Approval has been dangerously low for ${s.lowApprovalStreak} ${s.lowApprovalStreak === 1 ? 'season' : 'seasons'}.`);
+  if (s.lowApprovalStreak > 0) out.push(s.governance === 'strongest' ? `The tribe has hated its ruler without fearing them for ${s.lowApprovalStreak} ${s.lowApprovalStreak === 1 ? 'season' : 'seasons'}. It will rise up if this goes on.` : `Approval has been dangerously low for ${s.lowApprovalStreak} ${s.lowApprovalStreak === 1 ? 'season' : 'seasons'}.`);
   if (s.game < 35) out.push('Game is getting scarce. Hunters are bringing back less.');
   if (s.lastFed < 0.9) out.push('The tribe is not getting enough to eat. Hungry people stop having children, break laws and leave.');
   if (has(s, 'roaming') && s.people.length > 50) out.push('The land cannot feed many more foragers. A roaming tribe this size needs another way to eat.');
   const net = authorityIncome(s) - upkeep(s);
   if (net < 0) out.push('Your policies cost more authority to uphold than you gain. The costliest will lapse when authority runs out.');
   return out;
-}
-
-function Report({ facts, onSelect }: { facts: Fact[]; onSelect(id: number): void }) {
-  const shown = facts.filter((f) => !HIDDEN.has(f.type));
-  if (!shown.length) return <p className="muted">Nothing has happened yet. Choose policies, then end the season.</p>;
-  return (
-    <ul className="report">
-      {shown.map((f, i) => (
-        <li key={i} className={`fact fact-${f.tone ?? 'neutral'}`}>
-          <span className="fact-mark" aria-label={f.tone === 'good' ? 'Good news' : f.tone === 'bad' ? 'Bad news' : 'News'}>{MARK[f.tone ?? 'neutral']}</span>
-          <span>
-            {f.text}
-            {f.who?.length === 1 && (
-              <>
-                {' '}
-                <button type="button" className="link" onClick={() => onSelect(f.who![0])}>Who?</button>
-              </>
-            )}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
 }
 
 export function Dashboard({ game }: { game: GameApi }) {
@@ -71,6 +47,16 @@ export function Dashboard({ game }: { game: GameApi }) {
   const net = Math.round((authorityIncome(state) - upkeep(state)) * 10) / 10;
   const watch = watchList(state);
   const ended = state.phase === 'ended';
+  // The report opens by itself once a season (and any event it raised) is settled, and stays shut once dismissed.
+  const [readAt, setReadAt] = useState(game.at);
+  const [reopened, setReopened] = useState(false);
+  const settled = game.lastAction === 'EndQuarter' || game.lastAction === 'ResolveEvent';
+  const reportOpen = !!game.turn && state.phase !== 'event' && (reopened || (game.live && settled && !ended && readAt !== game.at));
+  const closeReport = useCallback(() => {
+    setReadAt(game.at);
+    setReopened(false);
+  }, [game.at]);
+  const justNow = settled ? [] : state.facts.filter((f) => f.type !== 'rejected');
 
   return (
     <div className="app">
@@ -102,8 +88,13 @@ export function Dashboard({ game }: { game: GameApi }) {
       <div className="columns">
         <section className="col col-report">
           <div className="card">
-            <h2>{state.quarter === 0 ? 'The beginning' : 'What happened'}</h2>
-            <Report facts={state.facts} onSelect={setSelected} />
+            <h2>{game.turn ? `Last season: ${when(Math.max(0, state.quarter - 1)).toLowerCase()}` : 'The beginning'}</h2>
+            {justNow.length > 0 && <FactList facts={justNow} onSelect={setSelected} />}
+            {game.turn ? (
+              <button type="button" className="btn open-report" onClick={() => setReopened(true)}>See what happened</button>
+            ) : (
+              justNow.length === 0 && <p className="muted">Nothing has happened yet. Choose policies, then end the season.</p>
+            )}
           </div>
           {watch.length > 0 && !ended && (
             <div className="card">
@@ -116,18 +107,14 @@ export function Dashboard({ game }: { game: GameApi }) {
             </div>
           )}
           <div className="card">
-            <h2>Becoming a village</h2>
-            <ul className="goals">
-              <li className={state.people.length >= ERA_POPULATION ? 'done' : ''}>
-                <span>{state.people.length >= ERA_POPULATION ? 'Done' : 'Not yet'}</span> {ERA_POPULATION} people (now {state.people.length})
-              </li>
-              <li className={has(state, 'permanent_settlement') ? 'done' : ''}>
-                <span>{has(state, 'permanent_settlement') ? 'Done' : 'Not yet'}</span> A permanent settlement
-              </li>
-              <li className={state.surplusStreak >= 4 ? 'done' : ''}>
-                <span>{state.surplusStreak >= 4 ? 'Done' : 'Not yet'}</span> A full year with everyone fed and food to spare ({Math.min(4, state.surplusStreak)} of 4 seasons)
-              </li>
-            </ul>
+            <h2>Outgrowing the tribe</h2>
+            <p className="small">
+              At {ERA_POPULATION} people the tribe is too large for everyone to know everyone, and this era ends. How it gets there, settled or wandering, fed or hungry, is yours to govern.
+            </p>
+            <div className="growth" role="img" aria-label={`${state.people.length} of ${ERA_POPULATION} people`}>
+              <div style={{ width: `${Math.min(100, (state.people.length / ERA_POPULATION) * 100)}%` }} />
+            </div>
+            <p className="small muted">{state.people.length} of {ERA_POPULATION} people</p>
           </div>
           <ReplayTools game={game} />
         </section>
@@ -162,6 +149,7 @@ export function Dashboard({ game }: { game: GameApi }) {
       </div>
 
       {state.phase === 'event' && <EventModal state={state} game={game} />}
+      {reportOpen && <ReportModal state={state} turn={game.turn!} onClose={closeReport} onSelect={setSelected} />}
     </div>
   );
 }

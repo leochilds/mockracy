@@ -2,9 +2,11 @@ import assert from 'node:assert/strict';
 import { Given, Then, When } from '@cucumber/cucumber';
 import { EVENT_BY_ID } from '../../src/content/events';
 import { arrivals } from '../../src/sim/demography';
+import { tabooHold } from '../../src/sim/behaviour';
 import { checkEndings, holdVote } from '../../src/sim/endings';
+import { leaderKilled } from '../../src/sim/politics';
 import { triggerEvent } from '../../src/sim/events';
-import { adults } from '../../src/sim';
+import { adults, person, TRAITS, type TraitName } from '../../src/sim';
 import type { GameWorld } from '../support/world';
 import { withCtx } from './people.steps';
 
@@ -146,4 +148,62 @@ Then('the event {string} can happen', function (this: GameWorld, id: string) {
 
 Then('no {string} fact about {string} was recorded along the way', function (this: GameWorld, type: string, ref: string) {
   assert.ok(!this.seen.some((f) => f.type === type && f.ref === ref));
+});
+
+Given('fear is held at {int}', function (this: GameWorld, n: number) {
+  this.holdFear = n;
+  this.edit((s) => {
+    for (const p of s.people) p.fear = n;
+  });
+});
+
+Given('the leader has natural {word} {int}', function (this: GameWorld, t: string, value: number) {
+  const trait = t.toLowerCase() as TraitName;
+  assert.ok(TRAITS.includes(trait));
+  this.edit((s) => {
+    const leader = person(s, s.leaderId)!;
+    leader.nature[trait] = value;
+    leader.nurture[trait] = 0;
+  });
+});
+
+Given('the leader is noted', function (this: GameWorld) {
+  this.notes.leader = this.state.leaderId!;
+});
+
+Given('the tribe has grown to {int} people', function (this: GameWorld, n: number) {
+  withCtx(this, (ctx) => {
+    while (ctx.s.people.length < n) arrivals(ctx, 1);
+  });
+});
+
+When('an assassin kills the leader', function (this: GameWorld) {
+  withCtx(this, (ctx) => {
+    ctx.s.facts = ctx.facts = [];
+    const killer = adults(ctx.s).find((p) => p.id !== ctx.s.leaderId && p.partnerId !== ctx.s.leaderId)!;
+    leaderKilled(ctx, killer);
+    checkEndings(ctx, false);
+  });
+  this.seen.push(...this.state.facts);
+});
+
+Then('the tribe has a different leader', function (this: GameWorld) {
+  assert.notEqual(this.state.leaderId, this.notes.leader);
+  assert.ok(person(this.state, this.state.leaderId));
+});
+
+Then('the tribe has the same leader', function (this: GameWorld) {
+  assert.equal(this.state.leaderId, this.notes.leader);
+});
+
+Then('the old leader is dead', function (this: GameWorld) {
+  assert.equal(person(this.state, this.notes.leader), undefined);
+});
+
+Then('an {string} fact about {string} or {string} was recorded along the way', function (this: GameWorld, type: string, a: string, b: string) {
+  assert.ok(this.seen.some((f) => f.type === type && (f.ref === a || f.ref === b)));
+});
+
+Then('a taboo would hold back {int}% of the violence of those who respect it', function (this: GameWorld, pct: number) {
+  assert.equal(Math.round(tabooHold(this.state) * 100), pct);
 });
