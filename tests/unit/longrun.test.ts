@@ -43,7 +43,7 @@ describe('long runs', () => {
     const endings = new Set<string>();
     for (let seed = 1; seed <= 6; seed++) {
       endings.add(play(seed, 'leader', 'builder', 240).state.ending?.kind ?? 'ongoing');
-      endings.add(play(seed, 'leader', 'tyrant', 240).state.ending?.kind ?? 'ongoing');
+      endings.add(play(seed, 'leader', 'none', 240).state.ending?.kind ?? 'ongoing');
     }
     expect(endings.has('era_complete')).toBe(true);
     expect(endings.has('coup') || endings.has('deposed')).toBe(true);

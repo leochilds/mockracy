@@ -56,38 +56,49 @@ export function updateOpinion(ctx: Ctx, violenceRate: number): void {
 export const avgApproval = (s: GameState) => avg(adults(s).map((p) => p.approval));
 export const avgFear = (s: GameState) => avg(adults(s).map((p) => p.fear));
 export const authorityCap = (s: GameState) => (governanceOf(s)?.authorityCap ?? 0) + eff(s, 'authorityCap');
-export const upkeep = (s: GameState) => s.policies.reduce((a, id) => a + (POLICY_BY_ID[id]?.upkeep ?? 0), 0);
-
-/** Authority gained each quarter, before upkeep. Each form of governance draws on something different. */
-export function authorityIncome(s: GameState): number {
-  const grown = adults(s);
-  let income = 0;
-  if (s.governance === 'elder') income = 1.5 + (avg(grown.map((p) => expressed(p, 'conformity'))) / 100) * 4.5;
-  if (s.governance === 'leader') income = 0.5 + (avgApproval(s) / 100) * 6.5;
-  if (s.governance === 'strongest') income = 2 + (avgFear(s) / 100) * 8;
-  return round1(income + eff(s, 'authority'));
+export interface AuthoritySource {
+  label: string;
+  amount: number;
+  /** What the amount depends on, in words the player can act on. */
+  detail: string;
 }
+
+/**
+ * Where this season's authority comes from, line by line. Each form of governance draws on
+ * something different in the people; a few policies add their own. Nothing drains it: a policy
+ * costs authority once, when it is enacted.
+ */
+export function authoritySources(s: GameState): AuthoritySource[] {
+  const grown = adults(s);
+  const out: AuthoritySource[] = [];
+  if (s.governance === 'elder') {
+    const conformity = avg(grown.map((p) => expressed(p, 'conformity')));
+    out.push({ label: 'The standing of the eldest', amount: 1.5, detail: 'Fixed.' });
+    out.push({ label: 'A tribe that follows custom', amount: round1((conformity / 100) * 4.5), detail: `Average conformity is ${Math.round(conformity)}. Every 10 points is worth about 0.5. Raise it through upbringing and belief.` });
+  }
+  if (s.governance === 'leader') {
+    const approval = avgApproval(s);
+    out.push({ label: 'Being the one the tribe looks to', amount: 0.5, detail: 'Fixed.' });
+    out.push({ label: 'The tribe\'s approval', amount: round1((approval / 100) * 6.5), detail: `Average approval is ${Math.round(approval)}. Every 10 points is worth about 0.7. Keep people fed and choose policies they like.` });
+  }
+  if (s.governance === 'strongest') {
+    const fear = avgFear(s);
+    out.push({ label: 'Being the strongest', amount: 2, detail: 'Fixed.' });
+    out.push({ label: 'The tribe\'s fear', amount: round1((fear / 100) * 8), detail: `Average fear is ${Math.round(fear)}. Every 10 points is worth about 0.8. Fear comes from guards, judgement and punishment, and fades without them.` });
+  }
+  for (const id of s.policies) {
+    const amount = POLICY_BY_ID[id]?.effects?.authority ?? 0;
+    if (amount) out.push({ label: POLICY_BY_ID[id].name, amount, detail: 'For as long as it is in force.' });
+  }
+  return out;
+}
+
+/** Authority gained each quarter. */
+export const authorityIncome = (s: GameState) => round1(authoritySources(s).reduce((a, x) => a + x.amount, 0));
 
 export function collectAuthority(ctx: Ctx): void {
   const { s } = ctx;
-  const net = authorityIncome(s) - upkeep(s);
-  s.authority = round1(clamp(s.authority + net, 0, authorityCap(s)));
-  if (net < 0 && s.authority <= 0) {
-    // Nothing left to hold the tribe to its costliest custom.
-    const needed = (d: { id: string }) =>
-      s.policies.some((id) => {
-        const r = POLICY_BY_ID[id].requires;
-        return r?.policies?.includes(d.id) || (r?.anyOf?.includes(d.id) && !r.anyOf.some((o) => o !== d.id && s.policies.includes(o)));
-      });
-    const costly = s.policies
-      .map((id) => POLICY_BY_ID[id])
-      .filter((d) => d.upkeep > 0 && !d.initial && d.group !== 'settlement' && !needed(d))
-      .sort((a, b) => b.upkeep - a.upkeep || a.id.localeCompare(b.id))[0];
-    if (costly) {
-      s.policies = s.policies.filter((id) => id !== costly.id);
-      fact(ctx, { type: 'policy_lapsed', ref: costly.id, tone: 'bad', text: `Without the authority to uphold it, ${costly.name} lapsed.` });
-    }
-  }
+  s.authority = round1(clamp(s.authority + authorityIncome(s), 0, authorityCap(s)));
 }
 
 /** If the leader is gone, someone takes their place. The government goes on; the tribe is unsettled. */

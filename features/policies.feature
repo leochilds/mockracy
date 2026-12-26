@@ -74,16 +74,12 @@ Feature: Policies cost authority and have conditions
     Then "storytelling" is not in force
     And the tribe has 4 authority left
 
-  Scenario: Costly policies lapse when authority runs out
-    Given a tribe with seed 42 led by a natural leader
-    And the tribe has 30 authority
-    And everyone in the tribe has approval 0
-    When the player enacts "guards"
-    And the player enacts "warrior_training"
-    And the player enacts "chiefs_judgement"
-    And the tribe has 0 authority
-    And 1 quarter passes
-    Then a "policy_lapsed" fact is recorded
+  Scenario: A policy costs authority once and nothing after
+    Given a tribe with seed 42 ruled by the eldest
+    And the tribe has 20 authority
+    And the authority gained each season is noted
+    When the player enacts "organised_hunts"
+    Then the authority gained each season is unchanged
 
   Scenario: Children raised under warrior training grow up more aggressive
     Given a tribe with seed 42 ruled by the strongest

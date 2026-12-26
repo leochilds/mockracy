@@ -57,7 +57,8 @@ export function policyNotes(def: PolicyDef): string[] {
   if ((def.approval?.base ?? 0) > 0) out.push('Generally popular.');
   if ((def.approval?.base ?? 0) < 0) out.push('Generally unpopular.');
   if (def.fear) out.push('Makes people more afraid of the government.');
-  if (def.upkeep) out.push(`Costs ${def.upkeep} authority every season to uphold.`);
+  if (def.effects?.authority) out.push(`Brings in ${def.effects.authority} authority every season.`);
+  if (def.effects?.authorityCap) out.push(`Lets you hold ${def.effects.authorityCap} more authority.`);
   if (def.law) out.push('This is a law. It only works as far as people follow it.');
   return out;
 }

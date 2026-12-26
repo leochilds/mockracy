@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { Then, When } from '@cucumber/cucumber';
+import { Given, Then, When } from '@cucumber/cucumber';
 import { obeyChance } from '../../src/sim/behaviour';
 import { die } from '../../src/sim/demography';
-import { avg, person } from '../../src/sim';
+import { authorityIncome, authoritySources, avg, person } from '../../src/sim';
 import type { GameWorld } from '../support/world';
 import { withCtx } from './people.steps';
 
@@ -85,4 +85,26 @@ Then("that person's fear is greater than the fear of the person before", functio
 
 Then('an {string} fact was recorded along the way', function (this: GameWorld, type: string) {
   assert.ok(this.seen.some((f) => f.type === type), `facts: ${[...new Set(this.seen.map((f) => f.type))].join(', ')}`);
+});
+
+Given('the authority gained each season is noted', function (this: GameWorld) {
+  this.notes.income = authorityIncome(this.state);
+});
+
+Then('the authority gained each season is unchanged', function (this: GameWorld) {
+  assert.equal(authorityIncome(this.state), this.notes.income);
+});
+
+Then('authority has a source called {string}', function (this: GameWorld, label: string) {
+  const labels = authoritySources(this.state).map((x) => x.label);
+  assert.ok(labels.includes(label), `sources: ${labels.join(', ')}`);
+});
+
+Then('the sources of authority add up to the authority gained each season', function (this: GameWorld) {
+  const sum = authoritySources(this.state).reduce((a, x) => a + x.amount, 0);
+  assert.ok(Math.abs(sum - authorityIncome(this.state)) < 0.051);
+});
+
+Then('the tribe gained about the noted authority', function (this: GameWorld) {
+  assert.ok(Math.abs(this.state.authority - this.notes.income) <= 0.5, `has ${this.state.authority}, expected about ${this.notes.income}`);
 });

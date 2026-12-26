@@ -29,6 +29,8 @@ test('Given enough authority, when I enact a policy, then it is in force and aut
   await page.getByRole('button', { name: 'Enact for 4 authority' }).click();
   await expect(page.locator('[data-policy="storytelling"]')).toContainText('In force');
   await expect(page.locator('.stat').filter({ hasText: 'Authority' }).locator('.stat-value')).toHaveText('2');
+  await expect(page.getByLabel('Authority', { exact: true })).toContainText('keeping it in force costs nothing');
+  await expect(page.locator('.sources li').first()).toBeVisible();
   await shot(page, '3-policy');
 });
 

@@ -4,7 +4,7 @@ export { newGame } from './setup';
 export { replay, finalState, exportPlaythrough, importPlaythrough } from './replay';
 export * from './util';
 export { enactBlocker, repealBlocker, policyCost, repealCost } from './policies';
-export { authorityIncome, authorityCap, upkeep, avgApproval, avgFear, approvalTarget, policyFeeling, fearTarget } from './politics';
+export { authorityIncome, authorityCap, authoritySources, type AuthoritySource, avgApproval, avgFear, approvalTarget, policyFeeling, fearTarget } from './politics';
 export { obeyChance, compliance, violenceChance, tabooHold } from './behaviour';
 export { conspirators } from './events';
 export { ERA_POPULATION } from './endings';
