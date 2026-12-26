@@ -538,7 +538,7 @@ export const EVENTS: EventDef[] = [
       const { s, rng } = ctx;
       const killer = person(s, d.who);
       if (!killer) return;
-      if (rng.chance(has(s, 'guards') ? 0.12 : 0.3)) {
+      if (rng.chance(has(s, 'guards') ? 0.1 : 0.28)) {
         s.ending = { kind: 'assassinated', quarter: s.quarter, text: `${killer.name} killed the leader in the night, and those who had been afraid stood aside. Your government is over.` };
         return result(ctx, 'assassin', `${killer.name} killed the leader in the night.`, 'bad', [killer.id]);
       }

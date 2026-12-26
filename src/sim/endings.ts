@@ -36,7 +36,7 @@ export function checkEndings(ctx: Ctx, quarterEnded: boolean): void {
       if (holdVote(ctx) < 0.5) end(ctx, 'voted_out', 'The assembly voted against you. Your government stepped down.');
     }
 
-    s.surplusStreak = s.lastFed >= 0.98 && s.food >= s.people.length * 0.5 ? s.surplusStreak + 1 : 0;
+    s.surplusStreak = s.lastFed >= 0.98 && s.food >= s.people.length * 0.25 ? s.surplusStreak + 1 : 0;
     if (!s.ending && s.people.length >= ERA_POPULATION && has(s, 'permanent_settlement') && s.surplusStreak >= 4) {
       end(ctx, 'era_complete', 'The tribe has become a village: settled, fed through every season, and too large for everyone to know everyone. A new era begins.');
     }

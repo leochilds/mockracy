@@ -188,7 +188,7 @@ export function distribute(ctx: Ctx, harvest: Harvest): void {
 
   fact(ctx, {
     type: 'food', amount: s.lastProduction, tone: 'neutral',
-    text: `The tribe brought in ${Math.round(harvest.total)} food and ate ${Math.round(eatenTotal)}. ${Math.round(spoiled)} spoiled or was left behind; ${Math.round(s.food)} is stored.`,
+    text: `The tribe brought in ${Math.round(harvest.total)} food and ate ${Math.round(eatenTotal)}; ${Math.round(spoiled)} spoiled or was left behind, and ${Math.round(s.food)} is stored.`,
   });
   const hungry = s.people.filter((p) => p.hunger > 30).map((p) => p.id);
   if (hungry.length) {
