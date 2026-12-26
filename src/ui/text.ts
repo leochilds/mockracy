@@ -57,6 +57,12 @@ export function policyNotes(def: PolicyDef): string[] {
   if ((def.approval?.base ?? 0) > 0) out.push('Generally popular.');
   if ((def.approval?.base ?? 0) < 0) out.push('Generally unpopular.');
   if (def.fear) out.push('Makes people more afraid of the government.');
+  const e = def.effects ?? {};
+  if (e.immigration === 0) out.push('No strangers join the tribe. It grows only by its own children.');
+  if ((e.immigration ?? 0) > 1) out.push('Strangers join about three times as often, when the tribe is well fed.');
+  if (e.pairRate) out.push('Couples form sooner.');
+  if (e.birthRate) out.push('More children are born.');
+  if (def.requires?.minPop) out.push(`Only works in a tribe of ${def.requires.minPop} or more.`);
   if (def.effects?.authority) out.push(`Brings in ${def.effects.authority} authority every season.`);
   if (def.effects?.authorityCap) out.push(`Lets you hold ${def.effects.authorityCap} more authority.`);
   if (def.law) out.push('This is a law. It only works as far as people follow it.');

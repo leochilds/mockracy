@@ -169,7 +169,7 @@ export const PEOPLE_LINKS: SocietyLink[] = [
   trait('cooperation', 'hunger', -1, 2, 'Cooperative people share food and hunt well together.'),
   trait('industry', 'hunger', -1, 2, 'Hard workers bring in more food.'),
   feeling('fear', 'defiance', -1, 2, 'Frightened people obey.'),
-  feeling('fear', 'violence', -1, 1, 'Frightened people fight a little less.'),
+  feeling('fear', 'violence', -1, 2, 'Frightened people keep their hands to themselves.'),
   feeling('fear', 'plots', -1, 2, 'The very frightened do not move against the leader, and the fairly frightened act only in secret.'),
   feeling('approval', 'defiance', -1, 1, 'People who approve of the government obey it a little more.'),
   feeling('approval', 'plots', -1, 3, 'Only the unhappy plot.'),

@@ -12,7 +12,9 @@
     "e2e": "playwright test",
     "sim": "tsx scripts/simulate.ts",
     "replay": "tsx scripts/replay.ts",
-    "check": "npm run typecheck && npm run stories && npm test"
+    "check": "npm run typecheck && npm run stories && npm test",
+    "walkthroughs": "tsx scripts/walkthrough.ts",
+    "balance": "tsx scripts/balance.ts"
   },
   "keywords": [],
   "author": "",

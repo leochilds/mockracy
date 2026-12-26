@@ -1,0 +1,129 @@
+// Player models: how someone might plausibly play each form of governance. They read the same
+// picture of society the interface shows, favour the policies their form makes natural, and are
+// not optimal. Used to find the typical game, not the best one.
+import { EVENT_BY_ID, defenceStrength } from '../src/content/events';
+import { POLICIES, POLICY_BY_ID } from '../src/content/policies';
+import { enactBlocker, newGame, policyLinks, situations, step, type Action, type Fact, type GameState, type GovernanceId } from '../src/sim';
+
+/** A small generator for the player's own whims, separate from the game's. */
+function whim(seed: number) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export interface Style {
+  /** How drawn this player is to each category of policy. */
+  affinity: Record<string, number>;
+  /** Policies this player would not consider. */
+  never: string[];
+  /** Policies this player reaches for early. */
+  favourites: string[];
+  /** Preferred answers to events, in order. */
+  events: Record<string, number[]>;
+}
+
+export const STYLES: Record<GovernanceId, Style> = {
+  // Tradition: custom, belief and upbringing first; cautious with outsiders and with force.
+  elder: {
+    affinity: { Subsistence: 2, Settlement: 1.5, 'Sharing and property': 1, Law: 1, 'Family and upbringing': 2, 'Belief and custom': 3, Outsiders: 0.7, Governance: 2 },
+    never: ['raiding', 'tribute', 'blood_feud', 'warrior_training', 'exile'],
+    favourites: ['storytelling', 'ancestor_veneration', 'elders_teach', 'rites_of_passage'],
+    events: { challenger: [2, 1, 0], family_feud: [2, 1, 0], strangers_ask: [1, 0], predator_stalks: [1, 0], wolves_at_herd: [1, 0], great_herd: [1], drought: [1, 0] },
+  },
+  // Consent: does what people want, shares, welcomes strangers.
+  leader: {
+    affinity: { Subsistence: 2, Settlement: 1.5, 'Sharing and property': 2.5, Law: 1, 'Family and upbringing': 1, 'Belief and custom': 1.5, Outsiders: 2, Governance: 2 },
+    never: ['raiding', 'tribute', 'blood_feud', 'exile', 'closed'],
+    favourites: ['storytelling', 'hunters_share', 'welcome', 'feasts'],
+    events: { challenger: [2, 0, 1], family_feud: [2, 1, 0], strangers_ask: [0], predator_stalks: [1, 0], wolves_at_herd: [1, 0], great_herd: [0], drought: [1, 0] },
+  },
+  // Force: guards, judgement, tribute and warriors first; takes what it wants.
+  strongest: {
+    affinity: { Subsistence: 2, Settlement: 1.5, 'Sharing and property': 1.5, Law: 3, 'Family and upbringing': 1.5, 'Belief and custom': 0.7, Outsiders: 1.5, Governance: 0.5 },
+    never: ['restitution', 'communal_pot', 'assembly'],
+    favourites: ['guards', 'chiefs_judgement', 'tribute', 'warrior_training'],
+    events: { challenger: [0, 1], family_feud: [0, 1], strangers_ask: [1, 0], predator_stalks: [0], wolves_at_herd: [0], great_herd: [0], rival_raid: [0], drought: [0] },
+  },
+};
+
+const SETTLEMENT_ORDER = ['roaming', 'seasonal_camps', 'permanent_settlement'];
+
+/** Would this player consider enacting this now, leaving authority aside? */
+function considers(s: GameState, style: Style, id: string): boolean {
+  const def = POLICY_BY_ID[id];
+  if (s.policies.includes(id) || style.never.includes(id) || def.initial) return false;
+  if (def.group === 'settlement') {
+    const now = SETTLEMENT_ORDER.findIndex((x) => s.policies.includes(x));
+    if (SETTLEMENT_ORDER.indexOf(id) <= now) return false;
+  } else if (def.group && POLICIES.some((p) => p.group === def.group && !p.initial && s.policies.includes(p.id))) return false;
+  const blocker = enactBlocker(s, id);
+  return !blocker || (blocker.startsWith('Needs') && blocker.includes('authority'));
+}
+
+/** How much this player wants a policy: their leanings, plus what the picture of society is telling them. */
+function want(s: GameState, style: Style, id: string): number {
+  const def = POLICY_BY_ID[id];
+  const levels = new Map(situations(s).map((x) => [`situation:${x.id}`, x.level]));
+  let need = 0;
+  for (const l of policyLinks(s, id)) {
+    const level = levels.get(l.to);
+    if (level == null) continue;
+    need += l.sign < 0 ? level / 30 : -level / 45;
+  }
+  // Anyone can see that the tribe grows faster when strangers may join it.
+  if (def.effects?.immigration != null) need += (def.effects.immigration - 1) * 0.5;
+  const favourite = style.favourites.includes(id) ? 2.5 : 1;
+  return Math.max(0.05, (style.affinity[def.category] ?? 1) * favourite * (1 + need));
+}
+
+export interface Played {
+  state: GameState;
+  actions: Action[];
+  /** Every fact of the game, with the quarter it happened in. */
+  log: { quarter: number; fact: Fact }[];
+}
+
+/** Play one game as this form's typical player. `mind` seeds the player's own choices. */
+export function playAs(seed: number, form: GovernanceId, mind: number, maxQuarters: number, style: Style = STYLES[form]): Played {
+  const roll = whim(mind * 7919 + seed);
+  let s = newGame(seed);
+  const actions: Action[] = [];
+  const log: Played['log'] = [];
+  const act = (a: Action) => {
+    actions.push(a);
+    s = step(s, a);
+    for (const fact of s.facts) log.push({ quarter: s.quarter, fact });
+  };
+  act({ type: 'ChooseGovernance', form });
+  let target: string | null = null;
+  while (s.phase !== 'ended' && s.quarter < maxQuarters) {
+    if (s.phase === 'event') {
+      const e = s.pendingEvent!;
+      const choices = EVENT_BY_ID[e.id].choices!;
+      let order = style.events[e.id] ?? [0];
+      if (e.id === 'rival_raid' && form !== 'strongest') order = defenceStrength(s) >= e.data.strength * 1.2 ? [0] : [2, 1, 0];
+      act({ type: 'ResolveEvent', choice: order.find((i) => choices[i] && !choices[i].blocked?.(s)) ?? choices.findIndex((c) => !c.blocked?.(s)) });
+      continue;
+    }
+    // Decide what to work towards, then enact it once it can be afforded. Sometimes the player just waits.
+    for (let n = 0; n < 2; n++) {
+      if (target && !considers(s, style, target)) target = null;
+      if (!target) {
+        const options = POLICIES.filter((p) => considers(s, style, p.id));
+        const weights = options.map((p) => want(s, style, p.id));
+        let pick = roll() * weights.reduce((a, b) => a + b, 0);
+        target = options.find((_, i) => (pick -= weights[i]) <= 0)?.id ?? null;
+      }
+      if (!target || enactBlocker(s, target) || roll() < 0.15) break;
+      act({ type: 'EnactPolicy', id: target });
+      target = null;
+    }
+    act({ type: 'EndQuarter' });
+  }
+  return { state: s, actions, log };
+}

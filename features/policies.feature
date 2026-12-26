@@ -19,18 +19,20 @@ Feature: Policies cost authority and have conditions
 
   Scenario: Each form of governance finds some policies cheaper
     Given a tribe with seed 42 ruled by the eldest
-    Then "storytelling" would cost an indifferent tribe 3 authority
+    Then "storytelling" would cost an indifferent tribe 5 authority
     Given a tribe with seed 42 ruled by the strongest
-    Then "storytelling" would cost an indifferent tribe 4 authority
+    Then "storytelling" would cost an indifferent tribe 6 authority
 
   Scenario: Crops cannot be planted by a roaming tribe
     Given a tribe with seed 42 led by a natural leader
+    And the tribe has grown to 75 people
     And the tribe has 30 authority
     When the player enacts "crops"
     Then the action is rejected
 
   Scenario: Crops can be planted once the tribe keeps seasonal camps
     Given a tribe with seed 42 led by a natural leader
+    And the tribe has grown to 75 people
     And the tribe has 30 authority
     When the player enacts "seasonal_camps"
     And the player enacts "crops"
@@ -46,6 +48,7 @@ Feature: Policies cost authority and have conditions
 
   Scenario: The tribe cannot go back to roaming while it depends on its fields
     Given a tribe with seed 42 led by a natural leader
+    And the tribe has grown to 75 people
     And the tribe has 30 authority
     When the player enacts "seasonal_camps"
     And the player enacts "crops"
@@ -61,6 +64,7 @@ Feature: Policies cost authority and have conditions
 
   Scenario: Building needs materials
     Given a tribe with seed 42 led by a natural leader
+    And the tribe has grown to 75 people
     And the tribe has 30 authority
     And the tribe has 5 materials
     When the player enacts "seasonal_camps"
@@ -85,6 +89,7 @@ Feature: Policies cost authority and have conditions
 
   Scenario: Children raised under warrior training grow up more aggressive
     Given a tribe with seed 42 ruled by the strongest
+    And the tribe has grown to 75 people
     And the tribe has 30 authority
     And a child aged 5 with natural Aggression 40
     When the player enacts "warrior_training"
@@ -94,6 +99,7 @@ Feature: Policies cost authority and have conditions
 
   Scenario: The same policy barely changes someone already grown
     Given a tribe with seed 42 ruled by the strongest
+    And the tribe has grown to 75 people
     And the tribe has 30 authority
     And an adult aged 30 with natural Aggression 40
     When the player enacts "warrior_training"

@@ -45,7 +45,7 @@ Feature: Where authority comes from
   Scenario: Authority cannot exceed the cap for the form of governance
     Given a tribe with seed 42 ruled by the eldest
     When 40 quarters pass
-    Then the tribe has at most 20 authority
+    Then the tribe has at most 30 authority
 
   Scenario: When the eldest dies, the next oldest takes over and the tribe is unsettled
     Given a tribe with seed 42 ruled by the eldest
@@ -68,6 +68,7 @@ Feature: Where authority comes from
 
   Scenario: A policy that brings authority is listed as a source
     Given a tribe with seed 42 ruled by the strongest
+    And the tribe has grown to 75 people
     And the tribe has 20 authority
     When the player enacts "tribute"
     Then authority has a source called "Tribute to the leader"

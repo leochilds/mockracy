@@ -24,7 +24,9 @@ people changes how it behaves through nature (inherited traits) and nurture (pol
 
 ## Commands
 `npm run check` (types, stories, unit tests) · `npm run e2e` (Playwright) · `npm run dev` ·
-`npm run sim -- --seeds 50` (balance report) · `npm run replay -- <file>`
+`npm run sim -- --seeds 50` (balance report) · `npm run replay -- <file>` ·
+`npm run balance` (typical game per form) · `npm run walkthroughs` (rewrite `docs/walkthroughs/`; do this
+after any rule change, or the stored walkthrough tests fail)
 
 ## Workflow
 Feature branches, merged to `main` without review. `main` deploys to GitHub Pages.

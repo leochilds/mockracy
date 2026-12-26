@@ -23,13 +23,14 @@ function ConsentBar({ state, def, kind }: { state: GameState; def: PolicyDef; ki
   const effect = cost < usual ? `That makes it cheaper: ${cost} authority, not ${usual}.` : cost > usual ? `That makes it dearer: ${cost} authority, not ${usual}.` : `It costs the usual ${cost} authority.`;
   return (
     <div className="consent">
-      <div className="consent-bar" role="img" aria-label={`${c.for} of ${c.adults} adults for, ${c.against} against`}>
+      <div className="consent-bar" role="img" aria-label={`${c.for} of ${c.adults} adults for, ${c.against} against, ${c.silenced} against but silent`}>
         <div className="consent-for" style={{ width: `${pct(c.for)}%` }} />
         <div className="consent-rest" />
+        <div className="consent-silenced" style={{ width: `${pct(c.silenced)}%` }} />
         <div className="consent-against" style={{ width: `${pct(c.against)}%` }} />
       </div>
       <p className="small">
-        <strong>{c.for}</strong> of {c.adults} adults want this {kind === 'enact' ? 'change' : 'gone'} and <strong>{c.against}</strong> are against. {effect}
+        <strong>{c.for}</strong> of {c.adults} adults want this {kind === 'enact' ? 'change' : 'gone'} and <strong>{c.against}</strong> are against.{c.silenced > 0 && ` ${c.silenced} more are against but too afraid to say so.`} {effect}
       </p>
     </div>
   );

@@ -70,7 +70,8 @@ describe('nurture against a control tribe', () => {
       let s = step(newGame(11), { type: 'ChooseGovernance', form: 'strongest' });
       const founders = new Map(s.people.map((p) => [p.id, { ...p.nature }]));
       s = { ...s, authority: 30 };
-      if (train) s = step(s, { type: 'EnactPolicy', id: 'warrior_training' });
+      // Put in force directly: a tribe this small could not yet enact it.
+      if (train) s = { ...s, policies: [...s.policies, 'warrior_training'] };
       for (let i = 0; i < 60 && s.phase !== 'ended'; i++) {
         s = step(s, { type: 'EndQuarter' });
         while (s.phase === 'event') s = step(s, { type: 'ResolveEvent', choice: 1 });

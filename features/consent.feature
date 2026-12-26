@@ -45,7 +45,16 @@ Feature: Change costs what the tribe makes it cost
 
   Scenario: The price paid is the price shown
     Given a tribe with seed 42 ruled by the strongest
+    And the tribe has grown to 75 people
     And the tribe has 30 authority
     And the cost of enacting "guards" is noted
     When the player enacts "guards"
     Then the authority spent is what was noted
+
+  Scenario: People who are afraid enough keep their objections to themselves
+    Given a tribe with seed 42 ruled by the strongest
+    And everyone in the tribe has fear 0
+    And the cost of enacting "tribute" is noted
+    When everyone in the tribe has fear 80
+    Then enacting "tribute" costs less than was noted
+    And nobody is openly against enacting "tribute"
