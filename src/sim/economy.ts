@@ -1,0 +1,203 @@
+import type { Person, Role, Season } from './types';
+import { ELDER_AGE, avg, clamp, eff, expressed, fact, has, householdOf, isAdult, round1, season, years, type Ctx } from './util';
+import { obeys } from './behaviour';
+
+const FORAGE: Record<Season, number> = { spring: 1.0, summer: 1.35, autumn: 1.3, winter: 0.45 };
+const HUNT: Record<Season, number> = { spring: 1.0, summer: 1.0, autumn: 1.1, winter: 0.8 };
+const FARM: Record<Season, number> = { spring: 0, summer: 1.0, autumn: 7.5, winter: 0 };
+
+export const foodNeed = (p: Person) => (isAdult(p) ? 1 : 0.6);
+
+/** How hard a person works: industry, scaled by health and age. */
+export function effort(p: Person): number {
+  const base = 0.6 + expressed(p, 'industry') / 125;
+  const age = p.role === 'elder' ? 0.4 : p.role === 'child' ? (years(p) >= 10 ? 0.3 : 0) : 1;
+  return base * (0.5 + p.health / 200) * age;
+}
+
+/** People choose work that suits them, from the work the tribe's policies make available. */
+export function assignRoles(ctx: Ctx): void {
+  const { s, rng } = ctx;
+  const workers = s.people.filter((p) => isAdult(p) && p.age < ELDER_AGE);
+  for (const p of s.people) {
+    if (!isAdult(p)) p.role = 'child';
+    else if (p.age >= ELDER_AGE) p.role = 'elder';
+  }
+  const fixed = new Set<number>();
+  const take = (role: Role, count: number, score: (p: Person) => number) => {
+    const ranked = workers.filter((p) => !fixed.has(p.id)).sort((a, b) => score(b) + (b.role === role ? 30 : 0) - score(a) - (a.role === role ? 30 : 0) || a.id - b.id);
+    for (const p of ranked.slice(0, count)) {
+      p.role = role;
+      fixed.add(p.id);
+    }
+  };
+  take('guard', Math.round(eff(s, 'guardShare') * workers.length), (p) => expressed(p, 'aggression') + expressed(p, 'boldness'));
+  if (has(s, 'herds')) take('herd', Math.min(Math.ceil(s.herd / 8) + 1, Math.ceil(workers.length / 4)), (p) => expressed(p, 'industry'));
+
+  const options: { role: Role; weight: (p: Person) => number }[] = [
+    { role: 'forage', weight: () => 3 },
+    { role: 'hunt', weight: (p) => 2 * (s.game / 60) * (0.5 + expressed(p, 'boldness') / 100) },
+    { role: 'craft', weight: (p) => (has(s, 'roaming') ? 0.5 : 1) * (0.5 + expressed(p, 'curiosity') / 100) },
+  ];
+  if (has(s, 'fishing')) options.push({ role: 'fish', weight: () => 1.5 });
+  if (has(s, 'crops')) options.push({ role: 'farm', weight: (p) => (has(s, 'permanent_settlement') ? 4.5 : 3) * (0.5 + expressed(p, 'industry') / 100) });
+  const valid = new Set(options.map((o) => o.role));
+  for (const p of workers) {
+    if (fixed.has(p.id)) continue;
+    if (valid.has(p.role) && rng.chance(0.8)) continue;
+    p.role = rng.weighted(options, (o) => o.weight(p))!.role;
+  }
+}
+
+export interface Harvest {
+  /** Food each person brought in this quarter. */
+  produced: Map<number, number>;
+  total: number;
+}
+
+export function produce(ctx: Ctx): Harvest {
+  const { s, rng } = ctx;
+  const now = season(s);
+  const produced = new Map<number, number>();
+  const by = (role: Role) => s.people.filter((p) => p.role === role);
+  const foragers = s.people.filter((p) => p.role === 'forage' || p.role === 'elder' || p.role === 'child');
+  const forageWork = foragers.reduce((a, p) => a + effort(p), 0);
+  // The land nearby only holds so much: past a point, more foragers find less each.
+  const crowd = 1 / (1 + (forageWork / 18) ** 2);
+  for (const p of foragers) produced.set(p.id, 2.9 * FORAGE[now] * (1 + eff(s, 'forageYield')) * crowd * effort(p));
+
+  const hunters = by('hunt');
+  if (hunters.length) {
+    const teamwork = 0.8 + avg(hunters.map((p) => expressed(p, 'cooperation'))) / 250;
+    for (const p of hunters) {
+      produced.set(p.id, 3.0 * HUNT[now] * (s.game / 70) * (1 + eff(s, 'huntYield')) * teamwork * effort(p));
+      if (rng.chance(0.006 * (1 - eff(s, 'huntSafety')))) {
+        p.health = clamp(p.health - 30);
+        fact(ctx, { type: 'injury', who: [p.id], ref: 'hunting', text: `${p.name} was hurt while hunting.`, tone: 'bad' });
+      }
+    }
+    s.game -= hunters.length * 0.9 * (s.game / 70);
+  }
+  s.game = round1(clamp(s.game + (100 - s.game) * 0.06 + (has(s, 'roaming') ? 2.5 : 1.5)));
+
+  const fishers = by('fish');
+  for (const p of fishers) produced.set(p.id, (now === 'winter' ? 1.2 : 1.8) * (1 / (1 + fishers.length / 15)) * effort(p));
+
+  const cropYield = Math.max(0.2, 1 + eff(s, 'cropYield'));
+  for (const p of by('farm')) produced.set(p.id, FARM[now] * cropYield * effort(p));
+
+  const herders = by('herd');
+  if (has(s, 'herds')) {
+    if (s.herd < 4) s.herd = 4;
+    const tended = Math.min(1, (herders.length * 8) / Math.max(1, s.herd));
+    const yieldEach = (s.herd * 0.3 * tended) / Math.max(1, herders.length);
+    for (const p of herders) produced.set(p.id, yieldEach * (0.7 + effort(p) * 0.3));
+    s.herd = Math.round((s.herd + s.herd * 0.07 * tended + 0.5) * 10) / 10;
+  }
+
+  const crafted = by('craft').reduce((a, p) => a + 1.2 * effort(p), 0) + s.people.length * 0.03 + (has(s, 'trade') ? 3 : 0);
+  s.materials = round1(s.materials + crafted);
+
+  let total = 0;
+  for (const v of produced.values()) total += v;
+  return { produced, total };
+}
+
+/** How much of their food a person hands to the tribe. The law asks; the person decides. */
+export function shareFraction(ctx: Ctx, p: Person, defiers: number[]): number {
+  const { s } = ctx;
+  const inclination = 0.15 + 0.6 * (expressed(p, 'cooperation') / 100);
+  const law = ['communal_pot', 'hunters_share', 'family_stores'].find((id) => has(s, id));
+  if (!law) return inclination;
+  const required = eff(s, 'share');
+  if (obeys(ctx, p)) return required;
+  if (inclination * 0.6 < required) defiers.push(p.id);
+  return Math.min(required, inclination * 0.6);
+}
+
+/** Share, eat, and store what is left. Sets everyone's hunger. */
+export function distribute(ctx: Ctx, harvest: Harvest): void {
+  const { s } = ctx;
+  const byId = new Map(s.people.map((p) => [p.id, p]));
+  const homes = new Map<number, { members: Person[]; store: number }>();
+  for (const p of s.people) {
+    const h = householdOf(s, p, byId);
+    if (!homes.has(h)) homes.set(h, { members: [], store: 0 });
+    homes.get(h)!.members.push(p);
+  }
+
+  let pool = s.food;
+  const defiers: number[] = [];
+  const tribute = eff(s, 'tribute');
+  for (const p of s.people) {
+    let made = harvest.produced.get(p.id) ?? 0;
+    if (made <= 0) continue;
+    made *= 1 - tribute;
+    const share = p.role === 'child' ? 0 : shareFraction(ctx, p, defiers);
+    pool += made * share;
+    homes.get(householdOf(s, p, byId))!.store += made * (1 - share);
+  }
+  if (defiers.length) {
+    const law = ['communal_pot', 'hunters_share', 'family_stores'].find((id) => has(s, id))!;
+    fact(ctx, { type: 'defiance', ref: law, who: defiers, amount: defiers.length, tone: 'bad', text: `${defiers.length} ${defiers.length === 1 ? 'person' : 'people'} kept back food the sharing law says belongs to the tribe.` });
+  }
+
+  // Households eat from what they kept. Orphans have no household unless the tribe fosters them.
+  const got = new Map<number, number>();
+  let unmet = 0;
+  for (const [id, home] of homes) {
+    const need = home.members.reduce((a, p) => a + foodNeed(p), 0);
+    const eaten = id === -1 ? 0 : Math.min(need, home.store);
+    const frac = need > 0 ? eaten / need : 1;
+    for (const p of home.members) got.set(p.id, foodNeed(p) * frac);
+    unmet += need - eaten;
+    // What a household cannot eat, it gives away only as far as it is inclined to.
+    if (id !== -1) {
+      const generosity = avg(home.members.filter(isAdult).map((p) => 0.15 + 0.6 * (expressed(p, 'cooperation') / 100)));
+      pool += (home.store - eaten) * generosity;
+    }
+  }
+  const fromPool = Math.min(pool, unmet);
+  const top = unmet > 0 ? fromPool / unmet : 1;
+  pool -= fromPool;
+
+  let fedSum = 0;
+  let eatenTotal = 0;
+  for (const p of s.people) {
+    const need = foodNeed(p);
+    const have = got.get(p.id)! + (need - got.get(p.id)!) * top;
+    const f = clamp(have / need, 0, 1);
+    eatenTotal += have;
+    fedSum += f;
+    p.hunger = Math.round(clamp(p.hunger * 0.45 + (1 - f) * 75));
+  }
+
+  let spoilRate = clamp(0.35 + eff(s, 'spoilage'), 0.05, 1);
+  let kept = pool * (1 - spoilRate);
+  if (has(s, 'roaming')) kept = Math.min(kept, s.people.length * 1.0);
+  const spoiled = pool - kept;
+  s.food = round1(kept);
+  s.lastFed = Math.round((fedSum / Math.max(1, s.people.length)) * 100) / 100;
+  s.lastProduction = round1(harvest.total);
+  s.lastConsumption = round1(eatenTotal);
+
+  fact(ctx, {
+    type: 'food', amount: s.lastProduction, tone: 'neutral',
+    text: `The tribe brought in ${Math.round(harvest.total)} food and ate ${Math.round(eatenTotal)}. ${Math.round(spoiled)} spoiled or was left behind; ${Math.round(s.food)} is stored.`,
+  });
+  if (s.lastFed < 0.9) {
+    const hungry = s.people.filter((p) => p.hunger > 30).map((p) => p.id);
+    fact(ctx, { type: 'hunger', who: hungry, amount: hungry.length, tone: 'bad', text: `There was not enough to eat. ${hungry.length} people are going hungry.` });
+  }
+
+  if (has(s, 'feasts') && season(s) === 'autumn' && s.food >= s.people.length * 0.8) {
+    s.food = round1(s.food - s.people.length * 0.3);
+    for (const p of s.people) p.approval = clamp(p.approval + 6);
+    fact(ctx, { type: 'feast', ref: 'feasts', tone: 'good', text: 'The tribe held its autumn feast.' });
+  }
+  if (has(s, 'trade') && s.lastFed < 0.9 && s.materials >= 5) {
+    s.materials = round1(s.materials - 5);
+    s.food = round1(s.food + 6);
+    fact(ctx, { type: 'trade', ref: 'trade', tone: 'neutral', text: 'The tribe traded materials to its neighbours for food.' });
+  }
+}

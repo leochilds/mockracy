@@ -32,6 +32,7 @@ export function summarise(s: GameState) {
     approval: Math.round(s.people.reduce((a, p) => a + p.approval, 0) / n),
     fear: Math.round(s.people.reduce((a, p) => a + p.fear, 0) / n),
     fed: s.lastFed,
+    production: s.lastProduction,
     authority: Math.round(s.authority * 10) / 10,
     traits: tribeTraits(s),
   };
