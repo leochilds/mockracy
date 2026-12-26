@@ -127,6 +127,7 @@ export function distribute(ctx: Ctx, harvest: Harvest): void {
   }
 
   let pool = s.food;
+  let sharedTotal = 0;
   const defiers: number[] = [];
   const tribute = eff(s, 'tribute');
   for (const p of s.people) {
@@ -135,12 +136,16 @@ export function distribute(ctx: Ctx, harvest: Harvest): void {
     made *= 1 - tribute;
     const share = p.role === 'child' ? 0 : shareFraction(ctx, p, defiers);
     pool += made * share;
+    sharedTotal += made * share;
     homes.get(householdOf(s, p, byId))!.store += made * (1 - share);
   }
   if (defiers.length) {
     const law = ['communal_pot', 'hunters_share', 'family_stores'].find((id) => has(s, id))!;
     fact(ctx, { type: 'defiance', ref: law, who: defiers, amount: defiers.length, tone: 'bad', text: `${defiers.length} ${defiers.length === 1 ? 'person' : 'people'} kept back food the sharing law says belongs to the tribe.` });
   }
+
+  const sharedPct = harvest.total > 0 ? Math.round((sharedTotal / harvest.total) * 100) : 0;
+  fact(ctx, { type: 'shared', amount: sharedPct, tone: 'neutral', text: `${sharedPct}% of what people gathered was handed to the tribe; the rest stayed with their own households.` });
 
   // Households eat from what they kept. Orphans have no household unless the tribe fosters them.
   const got = new Map<number, number>();
@@ -185,9 +190,10 @@ export function distribute(ctx: Ctx, harvest: Harvest): void {
     type: 'food', amount: s.lastProduction, tone: 'neutral',
     text: `The tribe brought in ${Math.round(harvest.total)} food and ate ${Math.round(eatenTotal)}. ${Math.round(spoiled)} spoiled or was left behind; ${Math.round(s.food)} is stored.`,
   });
-  if (s.lastFed < 0.9) {
-    const hungry = s.people.filter((p) => p.hunger > 30).map((p) => p.id);
-    fact(ctx, { type: 'hunger', who: hungry, amount: hungry.length, tone: 'bad', text: `There was not enough to eat. ${hungry.length} people are going hungry.` });
+  const hungry = s.people.filter((p) => p.hunger > 30).map((p) => p.id);
+  if (hungry.length) {
+    const text = s.lastFed < 0.9 ? `There was not enough to eat. ${hungry.length} people are going hungry.` : `There was enough food, but it did not reach everyone. ${hungry.length} ${hungry.length === 1 ? 'person is' : 'people are'} going hungry.`;
+    fact(ctx, { type: 'hunger', who: hungry, amount: hungry.length, tone: 'bad', text });
   }
 
   if (has(s, 'feasts') && season(s) === 'autumn' && s.food >= s.people.length * 0.8) {
