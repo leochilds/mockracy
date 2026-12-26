@@ -2,6 +2,8 @@ import { conflict } from './behaviour';
 import { agePeople, births, deaths, migration, pairUp, updateHealth } from './demography';
 import { assignRoles, distribute, produce } from './economy';
 import { collectAuthority, succession, updateOpinion } from './politics';
+import { checkEndings } from './endings';
+import { drawEvent } from './events';
 import { summarise } from './setup';
 import { driftNurture } from './traits';
 import { type Ctx } from './util';
@@ -23,5 +25,7 @@ export function runQuarter(ctx: Ctx): void {
   collectAuthority(ctx);
   agePeople(ctx);
   s.quarter += 1;
+  drawEvent(ctx);
+  checkEndings(ctx, true);
   s.history.push(summarise(s));
 }

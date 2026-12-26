@@ -1,8 +1,11 @@
 import { GOVERNANCE } from '../content/governance';
 import { pickLeader } from './politics';
 import { enact, repeal } from './policies';
+import { checkEndings } from './endings';
+import { resolveEvent } from './events';
 import { runQuarter } from './quarter';
 import { openRng } from './rng';
+import { summarise } from './setup';
 import type { Action, GameState } from './types';
 import { fact, type Ctx } from './util';
 
@@ -51,7 +54,13 @@ function apply(ctx: Ctx, action: Action): void {
       if (s.phase !== 'playing') return reject(ctx, 'Policies cannot be changed right now.');
       return action.type === 'EnactPolicy' ? enact(ctx, action.id) : repeal(ctx, action.id);
     }
-    default:
-      return reject(ctx, 'That action is not available yet.');
+    case 'ResolveEvent': {
+      resolveEvent(ctx, action.choice);
+      if (!s.pendingEvent) {
+        checkEndings(ctx, false);
+        s.history[s.history.length - 1] = summarise(s);
+      }
+      return;
+    }
   }
 }

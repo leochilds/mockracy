@@ -22,6 +22,9 @@ export class GameWorld extends World {
   notes: Record<string, number> = {};
   /** Every fact since the scenario began. */
   seen: Fact[] = [];
+  /** Scenario controls: pin approval or food at a value between quarters. */
+  holdApproval?: number;
+  keepFood?: number;
 
   start(seed: number) {
     this.seed = seed;
@@ -48,6 +51,12 @@ export class GameWorld extends World {
   pass(quarters: number) {
     for (let i = 0; i < quarters; i++) {
       if (this.state.phase === 'ended') return;
+      if (this.holdApproval != null || this.keepFood != null) {
+        this.edit((s) => {
+          if (this.holdApproval != null) for (const p of s.people) p.approval = this.holdApproval;
+          if (this.keepFood != null) s.food = this.keepFood;
+        });
+      }
       this.act({ type: 'EndQuarter' });
       while (this.state.phase === 'event') this.act({ type: 'ResolveEvent', choice: 0 });
     }

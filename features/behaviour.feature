@@ -13,21 +13,35 @@ Feature: People behave according to their traits
     When 12 quarters pass
     Then fewer than 3 "violence" facts were recorded along the way
 
-  Scenario: In a selfish tribe, those without a family go hungry
+  Scenario: A selfish tribe keeps its food at home
     Given a tribe with seed 42 ruled by the eldest
     And everyone in the tribe has natural Cooperation 5
-    And a child aged 6 with natural Cooperation 5
-    And the food stock is 0
-    When 4 quarters pass
-    Then that person's hunger is greater than 10
+    When 1 quarter passes
+    Then less than 25% of the food gathered was shared with the tribe
 
-  Scenario: In a generous tribe, those without a family are fed
+  Scenario: A generous tribe shares most of its food
     Given a tribe with seed 42 ruled by the eldest
     And everyone in the tribe has natural Cooperation 95
-    And a child aged 6 with natural Cooperation 95
-    And the food stock is 0
-    When 4 quarters pass
-    Then that person's hunger is less than 5
+    When 1 quarter passes
+    Then more than 60% of the food gathered was shared with the tribe
+
+  Scenario: A sharing law raises what a selfish but obedient tribe shares
+    Given a tribe with seed 42 ruled by the eldest
+    And the tribe has 20 authority
+    And everyone in the tribe has natural Cooperation 5
+    And everyone in the tribe has natural Conformity 95
+    When the player enacts "communal_pot"
+    And 1 quarter passes
+    Then more than 60% of the food gathered was shared with the tribe
+
+  Scenario: The same law does little in a selfish tribe that ignores laws
+    Given a tribe with seed 42 ruled by the eldest
+    And the tribe has 20 authority
+    And everyone in the tribe has natural Cooperation 5
+    And everyone in the tribe has natural Conformity 5
+    When the player enacts "communal_pot"
+    And 1 quarter passes
+    Then less than 40% of the food gathered was shared with the tribe
 
   Scenario: Children who grow up around violence become more aggressive
     Given a tribe with seed 42 ruled by the eldest

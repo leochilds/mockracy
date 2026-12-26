@@ -62,3 +62,13 @@ Given('the wild game is {int}', function (this: GameWorld, n: number) {
     s.game = n;
   });
 });
+
+const shared = (world: GameWorld) => world.state.facts.find((f) => f.type === 'shared')!.amount!;
+
+Then('less than {int}% of the food gathered was shared with the tribe', function (this: GameWorld, n: number) {
+  assert.ok(shared(this) < n, `${shared(this)}% shared`);
+});
+
+Then('more than {int}% of the food gathered was shared with the tribe', function (this: GameWorld, n: number) {
+  assert.ok(shared(this) > n, `${shared(this)}% shared`);
+});

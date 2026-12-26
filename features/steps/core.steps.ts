@@ -101,7 +101,7 @@ Then('no {string} fact was recorded along the way', function (this: GameWorld, t
   assert.ok(!this.seen.some((f) => f.type === type));
 });
 
-Then('a {string} fact is recorded', function (this: GameWorld, type: string) {
+Then('a/an {string} fact is recorded', function (this: GameWorld, type: string) {
   assert.ok(this.state.facts.some((f) => f.type === type), `facts: ${this.state.facts.map((f) => f.type).join(', ')}`);
 });
 

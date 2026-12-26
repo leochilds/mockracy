@@ -70,6 +70,7 @@ export function enact(ctx: Ctx, id: string): void {
   }
   s.policies.push(id);
   if (id === 'herds') s.herd = Math.max(s.herd, 6);
+  if (id === 'assembly') s.lastVoteQuarter = s.quarter;
   fact(ctx, { type: 'policy_enacted', ref: id, text: `${def.name} is now the way of the tribe.`, tone: 'good' });
 }
 
