@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { CATEGORIES, POLICIES } from '../content/policies';
 import { GOVERNANCE } from '../content/governance';
-import { compliance, enactBlocker, policyCost, repealBlocker, repealCost, type GameState } from '../sim';
+import { compliance, enactBlocker, policyCost, policyLinks, repealBlocker, repealCost, situations, type GameState } from '../sim';
+import { nodeLabel } from './SocietyWeb';
 import type { GameApi } from './store';
 import { policyNotes } from './text';
 
-export function PolicyPanel({ state, game }: { state: GameState; game: GameApi }) {
+export function PolicyPanel({ state, game, onTrace }: { state: GameState; game: GameApi; onTrace(id: string): void }) {
+  const sits = situations(state);
   const [open, setOpen] = useState<string | null>(null);
   const [category, setCategory] = useState<string>('Subsistence');
   const canAct = game.live && state.phase === 'playing';
@@ -48,6 +50,17 @@ export function PolicyPanel({ state, game }: { state: GameState; game: GameApi }
                       <li key={n}>{n}</li>
                     ))}
                   </ul>
+                  <ul className="link-list" aria-label={active ? 'What it pushes on' : 'What it would push on'}>
+                    {policyLinks(state, def.id).map((l) => (
+                      <li key={`${l.to}>${l.why}`}>
+                        <span className={`dir dir-${l.sign > 0 ? 'up' : 'down'}`}>{l.sign > 0 ? 'Raises' : 'Lowers'}</span>
+                        <span>
+                          <strong>{nodeLabel(l.to, sits)}.</strong> {l.why}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  {active && <button type="button" className="link" onClick={() => onTrace(def.id)}>Show it in the picture of society</button>}
                   {active ? (
                     !(def.group && def.initial) && (
                       <button type="button" className="btn" disabled={!canAct || !!blocker} onClick={() => game.act({ type: 'RepealPolicy', id: def.id })}>

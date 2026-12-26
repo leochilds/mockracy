@@ -9,3 +9,4 @@ export { obeyChance, compliance, violenceChance, tabooHold } from './behaviour';
 export { conspirators } from './events';
 export { ERA_POPULATION } from './endings';
 export { policyNurtureTargets } from './traits';
+export { situations, policyLinks, policyFeelings, societyLinks, PEOPLE_LINKS, type Situation, type SocietyLink } from './society';
