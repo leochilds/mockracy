@@ -1,0 +1,72 @@
+import { useState } from 'react';
+import { CATEGORIES, POLICIES } from '../content/policies';
+import { GOVERNANCE } from '../content/governance';
+import { compliance, enactBlocker, policyCost, repealBlocker, repealCost, type GameState } from '../sim';
+import type { GameApi } from './store';
+import { policyNotes } from './text';
+
+export function PolicyPanel({ state, game }: { state: GameState; game: GameApi }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const [category, setCategory] = useState<string>('Subsistence');
+  const canAct = game.live && state.phase === 'playing';
+  const obey = Math.round(compliance(state) * 100);
+  const discounts = state.governance ? GOVERNANCE[state.governance].discounts : {};
+
+  return (
+    <section className="card policies" aria-label="Policies">
+      <h2>Policies</h2>
+      <p className="muted small">Enacting a policy spends authority. About {obey}% of adults currently follow the tribe's laws.</p>
+      <div className="cats" role="tablist" aria-label="Policy categories">
+        {CATEGORIES.map((c) => {
+          const active = POLICIES.filter((p) => p.category === c && state.policies.includes(p.id)).length;
+          return (
+            <button key={c} type="button" role="tab" aria-selected={c === category} className={c === category ? 'on' : ''} onClick={() => setCategory(c)}>
+              {c}
+              {active > 0 && <span className="count">{active}</span>}
+            </button>
+          );
+        })}
+      </div>
+      {discounts[category] && <p className="muted small">Your form of governance makes these cheaper.</p>}
+      <ul className="policy-list">
+        {POLICIES.filter((p) => p.category === category).map((def) => {
+          const active = state.policies.includes(def.id);
+          const blocker = active ? repealBlocker(state, def.id) : enactBlocker(state, def.id);
+          const cost = active ? repealCost(state, def) : policyCost(state, def);
+          const expanded = open === def.id;
+          return (
+            <li key={def.id} className={`policy${active ? ' policy-on' : ''}`} data-policy={def.id}>
+              <button type="button" className="policy-head" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : def.id)}>
+                <span className="policy-name">{def.name}</span>
+                <span className="policy-state">{active ? 'In force' : `${policyCost(state, def)} authority${def.materialCost ? `, ${def.materialCost} materials` : ''}`}</span>
+              </button>
+              {expanded && (
+                <div className="policy-body">
+                  <p>{def.description}</p>
+                  <ul className="notes">
+                    {policyNotes(def).map((n) => (
+                      <li key={n}>{n}</li>
+                    ))}
+                  </ul>
+                  {active ? (
+                    !(def.group && def.initial) && (
+                      <button type="button" className="btn" disabled={!canAct || !!blocker} onClick={() => game.act({ type: 'RepealPolicy', id: def.id })}>
+                        Abandon for {cost} authority
+                      </button>
+                    )
+                  ) : (
+                    <button type="button" className="btn btn-primary" disabled={!canAct || !!blocker} onClick={() => game.act({ type: 'EnactPolicy', id: def.id })}>
+                      Enact for {cost} authority
+                    </button>
+                  )}
+                  {blocker && !(active && def.group && def.initial) && <p className="blocker">{blocker}</p>}
+                  {active && def.group && def.initial && <p className="muted small">This is the tribe's default. Enact an alternative to replace it.</p>}
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}

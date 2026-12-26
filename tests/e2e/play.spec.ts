@@ -1,0 +1,72 @@
+import { expect, test } from '@playwright/test';
+
+const shots = process.env.SHOTS;
+const shot = async (page: import('@playwright/test').Page, name: string) => {
+  if (shots) await page.screenshot({ path: `${shots}/${name}.png`, fullPage: true });
+};
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => localStorage.clear());
+  await page.goto('/');
+  await page.getByLabel('Tribe number').fill('42');
+  await page.getByRole('button', { name: 'Meet this tribe' }).click();
+});
+
+test('Given a new tribe, when I choose a form of governance, then I see the dashboard', async ({ page }) => {
+  await expect(page.getByRole('heading', { name: 'Who governs?' })).toBeVisible();
+  await shot(page, '1-start');
+  await page.getByRole('article').filter({ hasText: 'A natural leader' }).getByRole('button', { name: 'Govern this way' }).click();
+  await expect(page.getByRole('heading', { name: 'The tribe', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'End spring' })).toBeEnabled();
+  await shot(page, '2-dashboard');
+});
+
+test('Given enough authority, when I enact a policy, then it is in force and authority is spent', async ({ page }) => {
+  await page.getByRole('article').filter({ hasText: 'A natural leader' }).getByRole('button', { name: 'Govern this way' }).click();
+  await page.getByRole('tab', { name: /Belief and custom/ }).click();
+  await page.getByRole('button', { name: /Storytelling nights/ }).click();
+  await page.getByRole('button', { name: 'Enact for 4 authority' }).click();
+  await expect(page.locator('[data-policy="storytelling"]')).toContainText('In force');
+  await expect(page.locator('.stat').filter({ hasText: 'Authority' }).locator('.stat-value')).toHaveText('2');
+  await shot(page, '3-policy');
+});
+
+test('Given a tribe, when I end seasons, then time passes and a report appears', async ({ page }) => {
+  await page.getByRole('article').filter({ hasText: 'The eldest rules' }).getByRole('button', { name: 'Govern this way' }).click();
+  for (let i = 0; i < 12; i++) {
+    const choice = page.locator('.choice:not([disabled])').first();
+    if (await choice.isVisible()) {
+      if (i > 3) await shot(page, '4-event');
+      await choice.click();
+    }
+    const end = page.locator('.end-turn');
+    if (await end.isEnabled()) await end.click();
+  }
+  await expect(page.getByRole('heading', { name: 'What happened' })).toBeVisible();
+  await expect(page.locator('.report .fact').first()).toBeVisible();
+  await page.locator('.dot-adult').first().click();
+  await expect(page.locator('.person')).toBeVisible();
+  await shot(page, '5-later');
+});
+
+test('Given a game in progress, when I reload the page, then the same game is restored', async ({ page }) => {
+  await page.getByRole('article').filter({ hasText: 'The eldest rules' }).getByRole('button', { name: 'Govern this way' }).click();
+  await page.locator('.end-turn').click();
+  const before = await page.evaluate(() => JSON.stringify((window as any).mockracy.state));
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'The tribe', exact: true })).toBeVisible();
+  const after = await page.evaluate(() => JSON.stringify((window as any).mockracy.state));
+  expect(after).toBe(before);
+});
+
+test('Given a playthrough, when I look back, then I see an earlier point and cannot change it', async ({ page }) => {
+  await page.getByRole('article').filter({ hasText: 'The eldest rules' }).getByRole('button', { name: 'Govern this way' }).click();
+  await page.locator('.end-turn').click();
+  await page.getByText('Replay and saved games').click();
+  await page.getByLabel('Step through the playthrough').fill('1');
+  await expect(page.getByText('You are looking back at decision 1')).toBeVisible();
+  await expect(page.locator('.end-turn')).toBeDisabled();
+  await page.getByRole('button', { name: 'Return to now' }).click();
+  await expect(page.locator('.end-turn')).toBeEnabled();
+});
