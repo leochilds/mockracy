@@ -1,15 +1,62 @@
 import { GOVERNANCE } from '../content/governance';
 import { POLICY_BY_ID } from '../content/policies';
-import type { GameState, PolicyDef } from './types';
-import { fact, round1, type Ctx } from './util';
+import { policyFeeling } from './politics';
+import type { GameState, Person, PolicyDef } from './types';
+import { adults, expressed, fact, round1, type Ctx } from './util';
 
-/** What a policy costs this government to enact. */
-export function policyCost(s: GameState, def: PolicyDef): number {
+export interface Consent {
+  /** Adults who want the change, who oppose it, and all adults. */
+  for: number;
+  against: number;
+  adults: number;
+  /** What the change costs compared with a tribe that does not care either way: 0.4 to 1.6. */
+  multiplier: number;
+}
+
+/**
+ * How one person feels about a change, as opposed to living under a policy. It is what they would
+ * gain over what it replaces, plus their appetite for change itself: the curious welcome anything
+ * new, the conforming resist it, and the hungry will try anything. This is opinion, not behaviour:
+ * someone can oppose a law and obey it, or want one and break it.
+ */
+export function feelingAboutChange(s: GameState, p: Person, id: string, kind: 'enact' | 'repeal'): number {
+  const def = POLICY_BY_ID[id];
+  const others = def.group ? Object.values(POLICY_BY_ID).filter((d) => d.group === def.group && d.id !== id) : [];
+  let f: number;
+  if (kind === 'enact') {
+    f = policyFeeling(p, id) - others.filter((d) => s.policies.includes(d.id)).reduce((a, d) => a + policyFeeling(p, d.id), 0);
+  } else {
+    const fallback = others.find((d) => d.initial);
+    f = (fallback ? policyFeeling(p, fallback.id) : 0) - policyFeeling(p, id);
+  }
+  return f + ((expressed(p, 'curiosity') - expressed(p, 'conformity')) / 50) * 2 + p.hunger / 20;
+}
+
+/** Who is for and against a change, and what that does to its cost. */
+export function consent(s: GameState, id: string, kind: 'enact' | 'repeal' = 'enact'): Consent {
+  const grown = adults(s);
+  const feelings = grown.map((p) => feelingAboutChange(s, p, id, kind));
+  const yes = feelings.filter((f) => f > 0.5).length;
+  const no = feelings.filter((f) => f < -0.5).length;
+  const net = grown.length ? (yes - no) / grown.length : 0;
+  return { for: yes, against: no, adults: grown.length, multiplier: 1 - 0.6 * net };
+}
+
+/** What a policy would cost a tribe that did not care either way. */
+export function baseCost(s: GameState, def: PolicyDef): number {
   const discount = s.governance ? GOVERNANCE[s.governance].discounts[def.category] ?? 1 : 1;
   return Math.ceil(def.cost * discount);
 }
 
-export const repealCost = (s: GameState, def: PolicyDef) => Math.ceil(policyCost(s, def) / 3);
+/** What a policy costs this government to enact: less if the tribe wants it, more if it does not. */
+export function policyCost(s: GameState, def: PolicyDef): number {
+  return Math.max(1, Math.round(baseCost(s, def) * consent(s, def.id, 'enact').multiplier));
+}
+
+/** Abandoning a policy is cheaper than enacting one, and also depends on who wants it gone. */
+export function repealCost(s: GameState, def: PolicyDef): number {
+  return Math.max(1, Math.round((baseCost(s, def) / 3) * consent(s, def.id, 'repeal').multiplier));
+}
 
 function requirementsMet(def: PolicyDef, active: string[], population: number | null): string | null {
   const r = def.requires;

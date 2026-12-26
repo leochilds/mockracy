@@ -37,12 +37,14 @@ export const POLICIES: PolicyDef[] = [
     description: 'Tame and keep animals. The herd grows slowly and feeds the tribe all year, and attracts predators.',
     cost: 9, requires: { minPop: 35 },
     effects: { herds: 1 }, nurture: { industry: 4 },
+    approval: { byTrait: { boldness: -3, industry: 3 } },
   },
   {
     id: 'food_stores', name: 'Food stores', category: 'Subsistence',
     description: 'Dry, smoke and store food. Far less spoils between seasons.',
     cost: 7, requires: { anyOf: SETTLED },
     effects: { spoilage: -0.25 }, nurture: { industry: 3 },
+    approval: { byTrait: { industry: 3, cooperation: -3 } },
   },
   {
     id: 'seed_saving', name: 'Seed saving', category: 'Subsistence',
@@ -91,6 +93,7 @@ export const POLICIES: PolicyDef[] = [
     description: 'Clean water is kept apart from waste. Much less sickness, if people follow the rules.',
     cost: 6, requires: { policies: ['permanent_settlement'] },
     effects: { sickness: -0.45 }, nurture: { conformity: 3 },
+    approval: { byTrait: { conformity: 4, boldness: -4 } },
   },
 
   // ---- Sharing and property ----
@@ -106,6 +109,7 @@ export const POLICIES: PolicyDef[] = [
     description: 'Whoever brings food in keeps the first share. The rest goes to the tribe.',
     cost: 5,
     effects: { share: 0.6 }, nurture: { boldness: 4, industry: 3 },
+    approval: { byTrait: { industry: 3, boldness: 3, cooperation: -3 } },
   },
   {
     id: 'family_stores', name: 'Family stores', category: 'Sharing and property', group: 'sharing', law: true,
@@ -170,12 +174,14 @@ export const POLICIES: PolicyDef[] = [
     description: 'Couples are joined before the tribe and expected to stay together. More stable families, more children.',
     cost: 5,
     effects: { pairRate: 0.5, birthRate: 0.1 }, nurture: { conformity: 4, aggression: -3 },
+    approval: { byTrait: { conformity: 5, boldness: -4 } },
   },
   {
     id: 'elders_teach', name: 'Elders teach the young', category: 'Family and upbringing',
     description: 'The old pass on what they know. Children are shaped faster by the tribe\u2019s customs.',
     cost: 6,
     effects: { teach: 0.5 }, nurture: { curiosity: 6, conformity: 6 },
+    approval: { byTrait: { conformity: 4, curiosity: -3 } },
   },
   {
     id: 'warrior_training', name: 'Warrior training', category: 'Family and upbringing',
@@ -244,6 +250,7 @@ export const POLICIES: PolicyDef[] = [
     description: 'Exchange what the tribe has for what it lacks. Brings materials, ideas and the occasional illness.',
     cost: 7, requires: { anyOf: ['wary', 'welcome'] },
     effects: { trade: 1, sickness: 0.1 }, nurture: { curiosity: 6 },
+    approval: { byTrait: { curiosity: 4, conformity: -4 } },
   },
   {
     id: 'raiding', name: 'Raid the neighbours', category: 'Outsiders',

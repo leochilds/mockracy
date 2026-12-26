@@ -26,9 +26,10 @@ test('Given enough authority, when I enact a policy, then it is in force and aut
   await page.getByRole('article').filter({ hasText: 'A natural leader' }).getByRole('button', { name: 'Govern this way' }).click();
   await page.getByRole('tab', { name: /Belief and custom/ }).click();
   await page.getByRole('button', { name: /Storytelling nights/ }).click();
-  await page.getByRole('button', { name: 'Enact for 4 authority' }).click();
+  await page.getByRole('button', { name: /^Enact for \d+ authority$/ }).click();
   await expect(page.locator('[data-policy="storytelling"]')).toContainText('In force');
-  await expect(page.locator('.stat').filter({ hasText: 'Authority' }).locator('.stat-value')).toHaveText('2');
+  await expect(page.locator('.stat').filter({ hasText: 'Authority' }).locator('.stat-value')).not.toHaveText('6');
+  await expect(page.locator('.consent')).toContainText('adults want this gone');
   await expect(page.getByLabel('Authority', { exact: true })).toContainText('keeping it in force costs nothing');
   await expect(page.locator('.sources li').first()).toBeVisible();
   await shot(page, '3-policy');
@@ -105,4 +106,17 @@ test('Given a society, when I select parts of its picture, then I see the links 
   await expect(page.locator('.web-detail')).toContainText('adults like it');
   await expect(page.locator('.legend')).toContainText('Strongly against');
   await shot(page, '8-policy');
+});
+
+test('Given policies that exclude each other, when I open the choice, then the options sit on one line with the cost of changing', async ({ page }) => {
+  await page.getByRole('article').filter({ hasText: 'The eldest rules' }).getByRole('button', { name: 'Govern this way' }).click();
+  await page.getByRole('tab', { name: /Settlement/ }).click();
+  const choice = page.getByRole('group', { name: 'Where the tribe lives' });
+  await expect(choice.locator('[data-policy="roaming"]')).toContainText('In force');
+  await expect(choice.locator('[data-policy="seasonal_camps"]')).toContainText(/\d+ authority/);
+  await expect(choice.locator('[data-policy="permanent_settlement"]')).toContainText(/\d+ authority/);
+  await choice.locator('[data-policy="seasonal_camps"]').click();
+  await expect(page.locator('.consent')).toContainText('adults want this change');
+  await expect(page.getByRole('button', { name: /Change from roaming for \d+ authority/ })).toBeVisible();
+  await shot(page, '9-options');
 });
