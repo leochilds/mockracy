@@ -55,6 +55,7 @@ export interface QuarterSummary {
   approval: number;
   fear: number;
   fed: number;
+  production: number;
   authority: number;
   traits: Traits;
 }

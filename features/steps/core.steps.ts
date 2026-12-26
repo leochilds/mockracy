@@ -108,3 +108,8 @@ Then('a {string} fact is recorded', function (this: GameWorld, type: string) {
 Then('no {string} fact is recorded', function (this: GameWorld, type: string) {
   assert.ok(!this.state.facts.some((f) => f.type === type));
 });
+
+Then('fewer than {int} {string} facts were recorded along the way', function (this: GameWorld, n: number, type: string) {
+  const count = this.seen.filter((f) => f.type === type).length;
+  assert.ok(count < n, `found ${count}`);
+});

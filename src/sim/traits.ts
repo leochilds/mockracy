@@ -46,7 +46,7 @@ export function driftNurture(s: GameState, exp: Experience): void {
         const shown = parents.reduce((a, q) => a + expressed(q, t), 0) / parents.length;
         target += (shown - p.nature[t]) * parentWeight;
       }
-      if (t === 'aggression') target += Math.min(12, exp.violenceRate * 150) + (p.hunger > 40 ? 4 : 0);
+      if (t === 'aggression') target += Math.min(15, exp.violenceRate * 250) + (p.hunger > 40 ? 4 : 0);
       if (t === 'cooperation' && p.hunger > 40) target -= 5;
       p.nurture[t] = Math.round((p.nurture[t] + (target - p.nurture[t]) * rate) * 100) / 100;
     }
