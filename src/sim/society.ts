@@ -1,11 +1,12 @@
-import { defenceStrength } from '../content/events';
+import { defenceStrength, raidStrength } from '../content/events';
+import { flightChance, restless } from './bondage';
 import { GOVERNANCE } from '../content/governance';
 import { POLICY_BY_ID } from '../content/policies';
 import { obeyChance, tabooHold, violenceChance } from './behaviour';
 import { conspirators } from './events';
 import { policyFeeling } from './politics';
 import { TRAITS, type GameState, type TraitName } from './types';
-import { adults, avg, clamp, eff, has } from './util';
+import { adults, avg, clamp, eff, has, isAdult, members, slaves } from './util';
 
 /**
  * A picture of the society for the player: the situations it is in, who is caught up in them,
@@ -50,12 +51,17 @@ export function situations(s: GameState): Situation[] {
   const violent = grown.filter((p) => attackChance(s, p) > 0.04);
   const defiant = grown.filter((p) => obeyChance(p) < 0.5);
   const plotters = conspirators(s);
-  const unhappy = grown.filter((p) => p.approval < 35);
+  const unhappy = members(s).filter((p) => p.approval < 35);
+  const owned = slaves(s);
+  const grownSlaves = owned.filter(isAdult);
+  const angry = restless(s);
+  const runners = grownSlaves.filter((p) => flightChance(s, p) > 0.01);
+  const uneasy = [...new Set([...angry, ...runners])];
   const sick = s.people.filter((p) => p.health < 60);
   const plotChance = s.governance ? Math.min(0.35, 0.04 * plotters.length * GOVERNANCE[s.governance].plotFactor * Math.max(0.2, 1 + eff(s, 'plots'))) : 0;
   const foragers = s.people.filter((p) => p.role === 'forage');
   const hunters = s.people.filter((p) => p.role === 'hunt');
-  const typicalRaid = Math.max(3, s.people.length * 0.22);
+  const typicalRaid = Math.max(3, raidStrength(s) * 1.1);
   const defence = defenceStrength(s);
 
   return [
@@ -72,8 +78,8 @@ export function situations(s: GameState): Situation[] {
       text: `${n(defiant.length, 'adult is', 'adults are')} more likely to break a law than keep it. Laws only work as far as people follow them.`,
     },
     {
-      id: 'discontent', name: 'Discontent', level: level(share(unhappy.length, grown.length)), people: unhappy.map((p) => p.id),
-      text: `${n(unhappy.length, 'adult disapproves', 'adults disapprove')} of the government.`,
+      id: 'discontent', name: 'Discontent', level: level(share(unhappy.length, members(s).length)), people: unhappy.map((p) => p.id),
+      text: `${n(unhappy.length, 'member disapproves', 'members disapprove')} of the government. Newcomers and slaves are not asked.`,
     },
     {
       id: 'plots', name: 'Plotting', level: level((plotChance / 0.35) * 100), people: plotters.map((p) => p.id),
@@ -93,7 +99,17 @@ export function situations(s: GameState): Situation[] {
     },
     {
       id: 'raids', name: 'Open to raiders', level: level((1 - defence / (typicalRaid * 1.2)) * 100), people: [],
-      text: `The tribe could muster a strength of ${Math.round(defence)}. A typical raid on a tribe this size comes with about ${Math.round(typicalRaid)}.`,
+      text: `The tribe could muster a strength of ${Math.round(defence)}. A typical raid on a tribe this size, with the enemies it has, comes with about ${Math.round(typicalRaid)}.`,
+    },
+    {
+      id: 'enemies', name: 'Enemies made', level: level(s.enmity), people: [],
+      text: `The neighbours' enmity is ${Math.round(s.enmity)} of 100. The higher it is, the more often raiders come and the more of them there are. It fades slowly if they are left alone, faster if the tribe trades with them, and drops when raiders are beaten off.`,
+    },
+    {
+      id: 'bondage', name: 'Slaves restless', level: level(share(uneasy.length, grownSlaves.length)), people: uneasy.map((p) => p.id),
+      text: owned.length
+        ? `The tribe holds ${n(owned.length, 'slave', 'slaves')}. ${n(runners.length, 'is', 'are')} likely to run, and ${n(angry.length, 'is', 'are')} neither afraid nor reconciled enough to be relied on: three or more of those can rise together.`
+        : 'The tribe holds no slaves.',
     },
   ];
 }
@@ -146,6 +162,15 @@ export function policyLinks(s: GameState, id: string): SocietyLink[] {
   if (e.sickness) link('situation:sickness', e.sickness, 0.15, e.sickness < 0 ? 'It keeps illness from spreading.' : 'People living close together pass illness on.');
   if (e.shelter) link('situation:sickness', -1, 1, 'Fewer die of cold in winter.');
   if (e.defence || e.palisade) link('situation:raids', -1, 0.5, 'It makes the tribe harder to attack.');
+  if (e.raiding) link('situation:enemies', 1, 0.5, 'The neighbours remember who raided them.');
+  if (e.trade) link('situation:enemies', -1, 0.5, 'Neighbours who trade with the tribe have less reason to attack it.');
+  if (e.captives) link('situation:enemies', 1, 1, 'Taking people makes more enemies than taking food.');
+  if (e.captives) link('situation:hunger', -1, 1, 'Everything slaves gather goes to the tribe, though they must be fed from it.');
+  if (e.bondage) link('situation:bondage', 1, 1, 'Members made slaves do not forget what they were.');
+  if (e.manumit) link('situation:bondage', -1, 0.5, 'Slaves with a way out are more reconciled to waiting for it.');
+  if (e.slavesLast) link('situation:bondage', 1, 0.5, 'Hungry slaves run, and rise.');
+  if (e.guardShare) link('situation:bondage', -1, 1, 'Slaves who are watched run half as often.');
+  if (e.palisade) link('situation:bondage', -1, 1, 'A wall keeps people in as well as out.');
   if (e.huntYield) link('situation:game', 1, 1, 'Better hunting draws more of the tribe into hunting.');
   if (e.roaming) link('situation:game', -1, 1, 'Moving on lets the land recover.');
   if (e.roaming) link('situation:land', 1, 1, 'Without fields or herds, most of the tribe forages.');
@@ -171,6 +196,7 @@ export const PEOPLE_LINKS: SocietyLink[] = [
   feeling('fear', 'defiance', -1, 2, 'Frightened people obey.'),
   feeling('fear', 'violence', -1, 2, 'Frightened people keep their hands to themselves.'),
   feeling('fear', 'plots', -1, 2, 'The very frightened do not move against the leader, and the fairly frightened act only in secret.'),
+  feeling('fear', 'bondage', -1, 3, 'Fear is what holds slaves. A government that does not frighten cannot keep them.'),
   feeling('approval', 'defiance', -1, 1, 'People who approve of the government obey it a little more.'),
   feeling('approval', 'plots', -1, 3, 'Only the unhappy plot.'),
   feeling('approval', 'discontent', -1, 3, 'Discontent is low approval.'),
@@ -179,6 +205,8 @@ export const PEOPLE_LINKS: SocietyLink[] = [
   knock('hunger', 'discontent', 3, 'People blame the government for empty stomachs.'),
   knock('hunger', 'sickness', 2, 'The underfed fall ill.'),
   knock('violence', 'discontent', 1, 'People think less of a government that cannot keep the peace.'),
+  knock('hunger', 'bondage', 2, 'Starving slaves have nothing to lose.'),
+  knock('enemies', 'raids', 3, 'Enemies raid more often and in greater numbers.'),
   knock('land', 'hunger', 2, 'Crowded foragers each bring back less.'),
   knock('game', 'hunger', 2, 'Hunters bring back less when game is scarce.'),
 ];

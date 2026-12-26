@@ -29,7 +29,7 @@ test('Given enough authority, when I enact a policy, then it is in force and aut
   await page.getByRole('button', { name: /^Enact for \d+ authority$/ }).click();
   await expect(page.locator('[data-policy="storytelling"]')).toContainText('In force');
   await expect(page.locator('.stat').filter({ hasText: 'Authority' }).locator('.stat-value')).not.toHaveText('6');
-  await expect(page.locator('.consent')).toContainText('adults want this gone');
+  await expect(page.locator('.consent')).toContainText('adult members want this gone');
   await expect(page.getByLabel('Authority', { exact: true })).toContainText('keeping it in force costs nothing');
   await expect(page.locator('.sources li').first()).toBeVisible();
   await shot(page, '3-policy');
@@ -116,7 +116,7 @@ test('Given policies that exclude each other, when I open the choice, then the o
   await expect(choice.locator('[data-policy="seasonal_camps"]')).toContainText(/\d+ authority/);
   await expect(choice.locator('[data-policy="permanent_settlement"]')).toContainText(/\d+ authority/);
   await choice.locator('[data-policy="seasonal_camps"]').click();
-  await expect(page.locator('.consent')).toContainText('adults want this change');
+  await expect(page.locator('.consent')).toContainText('adult members want this change');
   await expect(page.getByRole('button', { name: /Change from roaming for \d+ authority/ })).toBeVisible();
   await shot(page, '9-options');
 });
@@ -132,4 +132,27 @@ test('Given a game in progress, when I ask for a new game and confirm, then I am
   await shot(page, '9-new-game');
   await page.getByRole('button', { name: 'Start a new tribe' }).click();
   await expect(page.getByRole('heading', { name: 'Who governs?' })).toBeVisible();
+});
+
+test('Given a tribe, when I open Belonging, then who can be owned and how strangers become members are each one line of options', async ({ page }) => {
+  await page.getByRole('article').filter({ hasText: 'The strongest rules' }).getByRole('button', { name: 'Govern this way' }).click();
+  await page.getByRole('tab', { name: /Belonging/ }).click();
+  await expect(page.getByRole('group', { name: 'Who can be owned' }).locator('[data-policy="no_slaves"]')).toContainText('In force');
+  await expect(page.getByRole('group', { name: 'How strangers become members' }).locator('[data-policy="joiners_are_members"]')).toContainText('In force');
+  await expect(page.getByRole('button', { name: /Enemies made/ })).toBeVisible();
+});
+
+test('Given a tribe that keeps slaves, when I look at it, then slaves are counted and marked apart from members', async ({ page }) => {
+  const { readFileSync } = await import('node:fs');
+  const saved = JSON.parse(readFileSync('docs/walkthroughs/strongest.json', 'utf8'));
+  // Stop partway through the walkthrough, at the end of a season.
+  let seasons = 0;
+  const upTo = saved.actions.findIndex((a: { type: string }) => a.type === 'EndQuarter' && ++seasons === 60);
+  const text = JSON.stringify({ game: 'mockracy', version: 1, seed: saved.seed, actions: saved.actions.slice(0, upTo) });
+  await page.evaluate((t) => localStorage.setItem('mockracy.playthrough', t), text);
+  await page.goto('/');
+  await expect(page.locator('.stat').filter({ hasText: 'People' })).toContainText(/\d+ slaves?/);
+  await expect(page.locator('.dot-slave').first()).toBeVisible();
+  await expect(page.getByRole('button', { name: /Slaves restless/ })).toBeVisible();
+  await shot(page, '10-slaves');
 });

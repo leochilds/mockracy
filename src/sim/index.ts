@@ -10,3 +10,4 @@ export { conspirators } from './events';
 export { ERA_POPULATION } from './endings';
 export { policyNurtureTargets } from './traits';
 export { situations, policyLinks, policyFeelings, societyLinks, PEOPLE_LINKS, type Situation, type SocietyLink } from './society';
+export { admit, bind, dependants, earnFreedom, enslave, flight, flightChance, keepsSlaves, release, restless, slaveStrength, trialChance, trials, PROBATION, SERVICE } from './bondage';

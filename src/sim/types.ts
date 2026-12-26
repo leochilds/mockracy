@@ -12,6 +12,7 @@ export type TraitName = (typeof TRAITS)[number];
 export type Traits = Record<TraitName, number>;
 
 export type Sex = 'f' | 'm';
+export type Standing = 'free' | 'newcomer' | 'slave';
 export type Role = 'child' | 'forage' | 'hunt' | 'fish' | 'farm' | 'herd' | 'craft' | 'guard' | 'elder';
 export type GovernanceId = 'elder' | 'leader' | 'strongest';
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
@@ -40,9 +41,17 @@ export interface Person {
   outsider: boolean;
   /** Times this person has been caught breaking the peace. */
   offences: number;
+  /**
+   * A person's standing. A member ('free') has a say. A newcomer joined freely and lives as the
+   * members do, but has no say until the tribe admits them. A slave belongs to the tribe: fed and
+   * put to work, with no say, and not trusted with a weapon. All three count as people.
+   */
+  status: Standing;
+  /** The quarter this person became a slave or arrived as a newcomer, or -1. */
+  boundSince: number;
 }
 
-export type EndingKind = 'deposed' | 'voted_out' | 'coup' | 'uprising' | 'assassinated' | 'overrun' | 'dissolved' | 'era_complete';
+export type EndingKind = 'deposed' | 'voted_out' | 'coup' | 'uprising' | 'assassinated' | 'slave_revolt' | 'overrun' | 'dissolved' | 'era_complete';
 
 export interface Ending {
   kind: EndingKind;
@@ -85,6 +94,8 @@ export interface GameState {
   herd: number;
   /** Wild game nearby, 0 to 100. Hunting depletes it. */
   game: number;
+  /** How much the neighbouring tribes want to hurt this one, 0 to 100. Raiding them raises it; beating them off lowers it. */
+  enmity: number;
   authority: number;
   /** Ids of active policies. */
   policies: string[];

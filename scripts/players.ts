@@ -30,24 +30,24 @@ export interface Style {
 export const STYLES: Record<GovernanceId, Style> = {
   // Tradition: custom, belief and upbringing first; cautious with outsiders and with force.
   elder: {
-    affinity: { Subsistence: 2, Settlement: 1.5, 'Sharing and property': 1, Law: 1, 'Family and upbringing': 2, 'Belief and custom': 3, Outsiders: 0.7, Governance: 2 },
-    never: ['raiding', 'tribute', 'blood_feud', 'warrior_training', 'exile'],
+    affinity: { Subsistence: 2, Settlement: 1.5, 'Sharing and property': 1, Law: 1, 'Family and upbringing': 2, 'Belief and custom': 3, Outsiders: 0.7, Belonging: 1.5, Governance: 2 },
+    never: ['raiding', 'tribute', 'blood_feud', 'warrior_training', 'exile', 'captive_slaves', 'bondage_wide', 'free_birth', 'earned_freedom', 'slaves_eat_last'],
     favourites: ['storytelling', 'ancestor_veneration', 'elders_teach', 'rites_of_passage'],
     events: { challenger: [2, 1, 0], family_feud: [2, 1, 0], strangers_ask: [1, 0], predator_stalks: [1, 0], wolves_at_herd: [1, 0], great_herd: [1], drought: [1, 0] },
   },
   // Consent: does what people want, shares, welcomes strangers.
   leader: {
-    affinity: { Subsistence: 2, Settlement: 1.5, 'Sharing and property': 2.5, Law: 1, 'Family and upbringing': 1, 'Belief and custom': 1.5, Outsiders: 2, Governance: 2 },
-    never: ['raiding', 'tribute', 'blood_feud', 'exile', 'closed'],
+    affinity: { Subsistence: 2, Settlement: 1.5, 'Sharing and property': 2.5, Law: 1, 'Family and upbringing': 1, 'Belief and custom': 1.5, Outsiders: 2, Belonging: 0.6, Governance: 2 },
+    never: ['raiding', 'tribute', 'blood_feud', 'exile', 'closed', 'members_by_birth', 'captive_slaves', 'bondage_wide', 'free_birth', 'earned_freedom', 'slaves_eat_last'],
     favourites: ['storytelling', 'hunters_share', 'welcome', 'feasts'],
     events: { challenger: [2, 0, 1], family_feud: [2, 1, 0], strangers_ask: [0], predator_stalks: [1, 0], wolves_at_herd: [1, 0], great_herd: [0], drought: [1, 0] },
   },
   // Force: guards, judgement, tribute and warriors first; takes what it wants.
   strongest: {
-    affinity: { Subsistence: 2, Settlement: 1.5, 'Sharing and property': 1.5, Law: 3, 'Family and upbringing': 1.5, 'Belief and custom': 0.7, Outsiders: 1.5, Governance: 0.5 },
-    never: ['restitution', 'communal_pot', 'assembly'],
-    favourites: ['guards', 'chiefs_judgement', 'tribute', 'warrior_training'],
-    events: { challenger: [0, 1], family_feud: [0, 1], strangers_ask: [1, 0], predator_stalks: [0], wolves_at_herd: [0], great_herd: [0], rival_raid: [0], drought: [0] },
+    affinity: { Subsistence: 2, Settlement: 1.5, 'Sharing and property': 1.5, Law: 3, 'Family and upbringing': 1.5, 'Belief and custom': 0.7, Outsiders: 1.5, Belonging: 2, Governance: 0.5 },
+    never: ['restitution', 'communal_pot', 'assembly', 'welcome', 'trade', 'joiners_are_members'],
+    favourites: ['guards', 'chiefs_judgement', 'tribute', 'warrior_training', 'raiding', 'captive_slaves'],
+    events: { challenger: [0, 1], family_feud: [0, 1], strangers_ask: [2, 1], slave_revolt: [0], predator_stalks: [0], wolves_at_herd: [0], great_herd: [0], rival_raid: [0], drought: [0] },
   },
 };
 
@@ -106,7 +106,8 @@ export function playAs(seed: number, form: GovernanceId, mind: number, maxQuarte
       const e = s.pendingEvent!;
       const choices = EVENT_BY_ID[e.id].choices!;
       let order = style.events[e.id] ?? [0];
-      if (e.id === 'rival_raid' && form !== 'strongest') order = defenceStrength(s) >= e.data.strength * 1.2 ? [0] : [2, 1, 0];
+      // The numbers are on the screen: nobody fights a battle they can see is hopeless. The strongest needs less persuading to fight.
+      if (e.id === 'rival_raid') order = defenceStrength(s) >= e.data.strength * (form === 'strongest' ? 0.85 : 1.2) ? [0] : [2, 1, 0];
       act({ type: 'ResolveEvent', choice: order.find((i) => choices[i] && !choices[i].blocked?.(s)) ?? choices.findIndex((c) => !c.blocked?.(s)) });
       continue;
     }

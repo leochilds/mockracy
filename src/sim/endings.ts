@@ -1,6 +1,6 @@
 import { avgApproval, avgFear } from './politics';
 import type { Ending } from './types';
-import { adults, expressed, fact, has, type Ctx } from './util';
+import { expressed, fact, has, members, type Ctx } from './util';
 
 export const ERA_POPULATION = 150;
 
@@ -11,7 +11,7 @@ function end(ctx: Ctx, kind: Ending['kind'], text: string): void {
 /** The assembly's confidence vote. Each adult votes on approval, nudged by habit of conformity. */
 export function holdVote(ctx: Ctx): number {
   const { s, rng } = ctx;
-  const voters = adults(s);
+  const voters = members(s);
   const yes = voters.filter((p) => p.approval + (expressed(p, 'conformity') - 50) * 0.3 + rng.normal() * 6 >= 50).length;
   const share = voters.length ? yes / voters.length : 1;
   s.lastVoteQuarter = s.quarter;

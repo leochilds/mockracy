@@ -69,6 +69,10 @@ select, input { border: 1.5px solid var(--line); border-radius: 8px; padding: 5p
 .dot { border: 1.5px solid rgba(25, 25, 25, 0.35); border-radius: 50%; padding: 0; cursor: pointer; flex: none; }
 .dot-adult { width: 20px; height: 20px; }
 .dot-child { width: 11px; height: 11px; }
+.dot-slave { border-radius: 3px; border-color: var(--ink); border-width: 2px; }
+.dot-newcomer { border-style: dashed; border-color: var(--ink); border-width: 2px; }
+.swatch.swatch-slave { border-radius: 2px; background: #fff; border: 2px solid var(--ink); }
+.swatch.swatch-newcomer { background: #fff; border: 2px dashed var(--ink); }
 .dot-leader { box-shadow: 0 0 0 2px #fff, 0 0 0 4.5px var(--ink); }
 .dot-selected { outline: 3px solid var(--focus); outline-offset: 2px; }
 .dot:hover { transform: scale(1.2); }

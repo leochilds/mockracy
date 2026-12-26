@@ -2,7 +2,8 @@ import { makeName } from '../content/names';
 import { blankPerson, randomNature } from './setup';
 import { inherit } from './traits';
 import type { Person } from './types';
-import { ADULT_AGE, clamp, eff, expressed, fact, has, householdOf, isAdult, removePeople, season, years, zeroTraits, type Ctx } from './util';
+import { enslave } from './bondage';
+import { ADULT_AGE, clamp, eff, expressed, fact, has, householdOf, isAdult, isSlave, removePeople, season, years, zeroTraits, type Ctx } from './util';
 
 export function agePeople(ctx: Ctx): void {
   for (const p of ctx.s.people) {
@@ -65,7 +66,8 @@ export function pairUp(ctx: Ctx): void {
   const rate = 0.12 * (1 + eff(s, 'pairRate'));
   for (const w of rng.shuffle(s.people.filter((p) => p.sex === 'f' && free(p)))) {
     if (!rng.chance(rate)) continue;
-    const men = s.people.filter((m) => m.sex === 'm' && free(m) && !related(w, m) && Math.abs(m.age - w.age) <= 60);
+    // Members and slaves do not marry each other.
+    const men = s.people.filter((m) => m.sex === 'm' && free(m) && isSlave(m) === isSlave(w) && !related(w, m) && Math.abs(m.age - w.age) <= 60);
     if (!men.length) continue;
     const m = rng.pick(men);
     w.partnerId = m.id;
@@ -83,6 +85,11 @@ export function bearChild(ctx: Ctx, mother: Person, father: Person): Person {
   child.fatherId = father.id;
   child.approval = Math.round((mother.approval + father.approval) / 2);
   child.fear = Math.round((mother.fear + father.fear) / 2);
+  // A child follows its mother's condition, unless the tribe has decided that nobody is born a slave.
+  if (isSlave(mother) && !eff(s, 'freeBirth')) {
+    child.status = 'slave';
+    child.boundSince = s.quarter;
+  }
   mother.lastBirthQuarter = s.quarter;
   s.people.push(child);
   fact(ctx, { type: 'birth', who: [child.id, mother.id, father.id], text: `${child.name} was born to ${mother.name} and ${father.name}.`, tone: 'good' });
@@ -110,6 +117,11 @@ export function addNewcomer(ctx: Ctx, ageYears: number, sex: 'f' | 'm'): Person 
   const { s, rng } = ctx;
   const p = blankPerson(s.nextId++, sex, ageYears * 4 + rng.int(0, 3), randomNature(rng, zeroTraits()), makeName(sex, rng.pick));
   p.outsider = true;
+  // Where the tribe asks strangers to prove themselves, or never admits them, they arrive without a say.
+  if (eff(s, 'trial') || eff(s, 'bornOnly')) {
+    p.status = 'newcomer';
+    p.boundSince = s.quarter;
+  }
   p.approval = 50;
   p.fear = Math.round(s.people.reduce((a, q) => a + q.fear, 0) / Math.max(1, s.people.length));
   s.people.push(p);
@@ -141,22 +153,54 @@ export function arrivals(ctx: Ctx, groups: number): Person[] {
   return out;
 }
 
+/**
+ * People taken by force. They arrive as slaves: frightened, resentful, and owing nothing to this
+ * tribe's temperament. Mostly the young, and more women than men; some come with a child.
+ */
+export function captives(ctx: Ctx, count: number): Person[] {
+  const { s, rng } = ctx;
+  const out: Person[] = [];
+  const take = (ageYears: number, sex: 'f' | 'm') => {
+    const p = addNewcomer(ctx, ageYears, sex);
+    p.status = 'slave';
+    p.boundSince = s.quarter;
+    p.approval = 10;
+    p.fear = clamp(Math.max(p.fear + 25, 60));
+    out.push(p);
+    return p;
+  };
+  while (out.length < count) {
+    const adult = take(rng.int(15, 32), rng.chance(0.6) ? 'f' : 'm');
+    if (out.length < count && adult.sex === 'f' && rng.chance(0.3)) {
+      const c = take(rng.int(1, 9), rng.chance(0.5) ? 'f' : 'm');
+      c.role = 'child';
+      c.motherId = adult.id;
+    }
+  }
+  return out;
+}
+
 export function migration(ctx: Ctx): void {
   const { s, rng } = ctx;
   // Leaving: unhappy or hungry households walk away. Bold people go sooner.
   const byId = new Map(s.people.map((p) => [p.id, p]));
   const leaving = new Set<number>();
   for (const p of s.people) {
-    if (!isAdult(p) || p.id === s.leaderId || leaving.has(p.id) || years(p) > 55) continue;
+    if (!isAdult(p) || isSlave(p) || p.id === s.leaderId || leaving.has(p.id) || years(p) > 55) continue;
     const unhappy = p.approval < 30 ? ((30 - p.approval) / 30) * 0.05 : 0;
     const hungry = p.hunger > 45 ? ((p.hunger - 45) / 55) * 0.12 : 0;
     const chance = (unhappy + hungry) * (0.5 + expressed(p, 'boldness') / 100);
     if (chance <= 0 || !rng.chance(chance)) continue;
     const home = householdOf(s, p, byId);
-    const group = s.people.filter((q) => q.id !== s.leaderId && householdOf(s, q, byId) === home);
+    const group = s.people.filter((q) => q.id !== s.leaderId && !isSlave(q) && householdOf(s, q, byId) === home);
     if (group.some((q) => q.id === p.partnerId && q.id === s.leaderId)) continue;
-    for (const q of group) leaving.add(q.id);
     const why = hungry > unhappy ? 'hunger' : 'discontent';
+    // Where anyone can be bound, a starving household may give itself to the tribe to be fed.
+    if (why === 'hunger' && eff(s, 'bondage') && rng.chance(0.6)) {
+      enslave(ctx, group, 'hunger', group.length > 1 ? `${p.name}'s household of ${group.length} could not feed itself, and bound itself to the tribe as slaves.` : `${p.name} could not feed themselves, and bound themselves to the tribe as a slave.`);
+      continue;
+    }
+    for (const q of group) leaving.add(q.id);
     fact(ctx, {
       type: 'left', who: group.map((q) => q.id), ref: why, amount: group.length, tone: 'bad',
       text: group.length > 1 ? `${p.name}'s household of ${group.length} left the tribe out of ${why}.` : `${p.name} left the tribe out of ${why}.`,
@@ -166,7 +210,9 @@ export function migration(ctx: Ctx): void {
 
   // Joining: strangers are drawn to a tribe that eats well, if it lets them in.
   const openness = eff(s, 'immigration');
-  const chance = 0.07 * openness * (s.lastFed > 0.95 ? 1 : 0.25);
+  // Fewer come to a tribe that will make them wait for a place, and fewer still to one that never gives it.
+  const terms = eff(s, 'bornOnly') ? 0.6 : eff(s, 'trial') ? 0.85 : 1;
+  const chance = 0.07 * openness * terms * (s.lastFed > 0.95 ? 1 : 0.25);
   if (openness > 0 && rng.chance(Math.min(0.6, chance))) {
     const group = arrivals(ctx, 1);
     fact(ctx, {

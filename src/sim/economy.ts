@@ -1,5 +1,5 @@
 import type { Person, Role, Season } from './types';
-import { ELDER_AGE, avg, clamp, eff, expressed, fact, has, measured, householdOf, isAdult, round1, season, years, type Ctx } from './util';
+import { ELDER_AGE, avg, clamp, eff, expressed, fact, has, measured, householdOf, isAdult, isSlave, round1, season, years, type Ctx } from './util';
 import { obeys } from './behaviour';
 
 const FORAGE: Record<Season, number> = { spring: 1.0, summer: 1.35, autumn: 1.3, winter: 0.45 };
@@ -8,9 +8,12 @@ const FARM: Record<Season, number> = { spring: 0, summer: 1.0, autumn: 7.5, wint
 
 export const foodNeed = (p: Person) => (isAdult(p) ? 1 : 0.6);
 
-/** How hard a person works: industry, scaled by health and age. */
+/**
+ * How hard a person works: industry, scaled by health and age. A slave works for someone else,
+ * so their own industry counts for half as much; what makes up the difference is fear.
+ */
 export function effort(p: Person): number {
-  const base = 0.6 + expressed(p, 'industry') / 125;
+  const base = isSlave(p) ? 0.45 + expressed(p, 'industry') / 250 + p.fear / 200 : 0.6 + expressed(p, 'industry') / 125;
   const age = p.role === 'elder' ? 0.4 : p.role === 'child' ? (years(p) >= 10 ? 0.3 : 0) : 1;
   return base * (0.5 + p.health / 200) * age;
 }
@@ -25,7 +28,8 @@ export function assignRoles(ctx: Ctx): void {
   }
   const fixed = new Set<number>();
   const take = (role: Role, count: number, score: (p: Person) => number) => {
-    const ranked = workers.filter((p) => !fixed.has(p.id)).sort((a, b) => score(b) + (b.role === role ? 30 : 0) - score(a) - (a.role === role ? 30 : 0) || a.id - b.id);
+    // Nobody arms a slave: they do not guard, and they do not hunt.
+    const ranked = workers.filter((p) => !fixed.has(p.id) && !(role === 'guard' && isSlave(p))).sort((a, b) => score(b) + (b.role === role ? 30 : 0) - score(a) - (a.role === role ? 30 : 0) || a.id - b.id);
     for (const p of ranked.slice(0, count)) {
       p.role = role;
       fixed.add(p.id);
@@ -36,7 +40,7 @@ export function assignRoles(ctx: Ctx): void {
 
   const options: { role: Role; weight: (p: Person) => number }[] = [
     { role: 'forage', weight: () => 3 },
-    { role: 'hunt', weight: (p) => 2 * (s.game / 60) * (0.5 + expressed(p, 'boldness') / 100) },
+    { role: 'hunt', weight: (p) => (isSlave(p) ? 0 : 2 * (s.game / 60) * (0.5 + expressed(p, 'boldness') / 100)) },
     { role: 'craft', weight: (p) => (has(s, 'roaming') ? 0.5 : 1) * (0.5 + expressed(p, 'curiosity') / 100) },
   ];
   if (has(s, 'fishing')) options.push({ role: 'fish', weight: () => 1.5 });
@@ -44,7 +48,7 @@ export function assignRoles(ctx: Ctx): void {
   const valid = new Set(options.map((o) => o.role));
   for (const p of workers) {
     if (fixed.has(p.id)) continue;
-    if (valid.has(p.role) && rng.chance(0.8)) continue;
+    if (valid.has(p.role) && !(isSlave(p) && p.role === 'hunt') && rng.chance(0.8)) continue;
     p.role = rng.weighted(options, (o) => o.weight(p))!.role;
   }
 }
@@ -130,12 +134,15 @@ export function distribute(ctx: Ctx, harvest: Harvest): void {
   let pool = s.food;
   let sharedTotal = 0;
   const defiers: number[] = [];
+  const handedOver: number[] = [];
   const tribute = eff(s, 'tribute');
   for (const p of s.people) {
     let made = harvest.produced.get(p.id) ?? 0;
     if (made <= 0) continue;
     made *= 1 - tribute;
-    const share = p.role === 'child' ? 0 : shareFraction(ctx, p, defiers);
+    // A slave keeps nothing: everything they gather is the tribe's.
+    const share = isSlave(p) ? 1 : p.role === 'child' ? 0 : shareFraction(ctx, p, defiers);
+    if (isSlave(p)) handedOver.push(p.id);
     pool += made * share;
     sharedTotal += made * share;
     homes.get(householdOf(s, p, byId))!.store += made * (1 - share);
@@ -145,33 +152,49 @@ export function distribute(ctx: Ctx, harvest: Harvest): void {
     fact(ctx, { type: 'defiance', ref: law, who: defiers, amount: defiers.length, tone: 'bad', text: `${defiers.length} ${defiers.length === 1 ? 'person' : 'people'} kept back food the sharing law says belongs to the tribe.` });
   }
 
+  if (handedOver.length) fact(ctx, { type: 'slave_labour', who: handedOver, amount: handedOver.length, tone: 'neutral', text: `Everything the tribe's ${handedOver.length} working ${handedOver.length === 1 ? 'slave' : 'slaves'} gathered went to the tribe.` });
+
   const sharedPct = harvest.total > 0 ? Math.round((sharedTotal / harvest.total) * 100) : 0;
   fact(ctx, { type: 'shared', amount: sharedPct, tone: 'neutral', text: `${sharedPct}% of what people gathered was handed to the tribe; the rest stayed with their own households.` });
 
   // Households eat from what they kept. Orphans have no household unless the tribe fosters them.
   const got = new Map<number, number>();
-  let unmet = 0;
+  // What is still needed after households have eaten their own: by members, and by slaves.
+  const unmet = { free: 0, slave: 0 };
   for (const [id, home] of homes) {
     const need = home.members.reduce((a, p) => a + foodNeed(p), 0);
     const eaten = id === -1 ? 0 : Math.min(need, home.store);
     const frac = need > 0 ? eaten / need : 1;
-    for (const p of home.members) got.set(p.id, foodNeed(p) * frac);
-    unmet += need - eaten;
+    for (const p of home.members) {
+      got.set(p.id, foodNeed(p) * frac);
+      unmet[isSlave(p) ? 'slave' : 'free'] += foodNeed(p) * (1 - frac);
+    }
     // What a household cannot eat, it gives away only as far as it is inclined to.
     if (id !== -1) {
       const generosity = avg(home.members.filter(isAdult).map((p) => 0.15 + 0.6 * (expressed(p, 'cooperation') / 100)));
       pool += (home.store - eaten) * generosity;
     }
   }
-  const fromPool = Math.min(pool, unmet);
-  const top = unmet > 0 ? fromPool / unmet : 1;
-  pool -= fromPool;
+  // The tribe's food makes up what households lack. Where slaves eat last, members are filled first.
+  const top = { free: 1, slave: 1 };
+  if (eff(s, 'slavesLast')) {
+    const toFree = Math.min(pool, unmet.free);
+    top.free = unmet.free > 0 ? toFree / unmet.free : 1;
+    const toSlaves = Math.min(pool - toFree, unmet.slave);
+    top.slave = unmet.slave > 0 ? toSlaves / unmet.slave : 1;
+    pool -= toFree + toSlaves;
+  } else {
+    const all = unmet.free + unmet.slave;
+    const fromPool = Math.min(pool, all);
+    top.free = top.slave = all > 0 ? fromPool / all : 1;
+    pool -= fromPool;
+  }
 
   let fedSum = 0;
   let eatenTotal = 0;
   for (const p of s.people) {
     const need = foodNeed(p);
-    const have = got.get(p.id)! + (need - got.get(p.id)!) * top;
+    const have = got.get(p.id)! + (need - got.get(p.id)!) * top[isSlave(p) ? 'slave' : 'free'];
     const f = clamp(have / need, 0, 1);
     eatenTotal += have;
     fedSum += f;

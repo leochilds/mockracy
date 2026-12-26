@@ -60,6 +60,13 @@ export function policyNotes(def: PolicyDef): string[] {
   const e = def.effects ?? {};
   if (e.immigration === 0) out.push('No strangers join the tribe. It grows only by its own children.');
   if ((e.immigration ?? 0) > 1) out.push('Strangers join about three times as often, when the tribe is well fed.');
+  if (e.trial) out.push('Newcomers count as people and fight for the tribe, but have no say in what a change costs or in what gives you authority. Slightly fewer strangers come.');
+  if (e.bornOnly) out.push('Newcomers never get a say. Far fewer strangers come.');
+  if (e.captives) out.push('Slaves count towards the size of the tribe. Fear is what holds them: unafraid slaves run, and three or more can rise together. Raiding for captives makes enemies faster.');
+  if (e.manumit) out.push('Slaves think better of the tribe while they wait, so fewer run or rise. The tribe gains members with natures from outside.');
+  if (e.slavesLast) out.push('Only matters when there is not enough food to go round.');
+  if (e.raiding) out.push('Every season of raiding raises the neighbours\u2019 enmity, so their raiders come more often and in greater numbers.');
+  if (e.trade) out.push('The neighbours\u2019 enmity fades twice as fast, and settles lower.');
   if (e.pairRate) out.push('Couples form sooner.');
   if (e.birthRate) out.push('More children are born.');
   if (def.requires?.minPop) out.push(`Only works in a tribe of ${def.requires.minPop} or more.`);

@@ -11,6 +11,7 @@ const TITLES: Record<string, string> = {
   coup: 'You were overthrown',
   uprising: 'The tribe rose against you',
   assassinated: 'The leader was killed',
+  slave_revolt: 'The slaves took the tribe',
   overrun: 'The tribe was overrun',
   dissolved: 'The tribe is no more',
   era_complete: 'The tribe has outgrown itself',

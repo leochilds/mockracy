@@ -2,7 +2,8 @@ import { GOVERNANCE } from '../content/governance';
 import { POLICY_BY_ID } from '../content/policies';
 import { policyFeeling } from './politics';
 import type { GameState, Person, PolicyDef } from './types';
-import { adults, expressed, fact, round1, type Ctx } from './util';
+import { release } from './bondage';
+import { expressed, fact, members, round1, slaves, type Ctx } from './util';
 
 export interface Consent {
   /** Adults who want the change, who oppose it, and all adults. */
@@ -39,7 +40,8 @@ export const COWED = 40;
 
 /** Who is for and against a change, and what that does to its cost. */
 export function consent(s: GameState, id: string, kind: 'enact' | 'repeal' = 'enact'): Consent {
-  const grown = adults(s);
+  // Slaves are not asked.
+  const grown = members(s);
   let yes = 0;
   let no = 0;
   let silenced = 0;
@@ -127,6 +129,7 @@ export function enact(ctx: Ctx, id: string): void {
   }
   s.policies.push(id);
   if (id === 'herds') s.herd = Math.max(s.herd, 6);
+  if (id === 'no_slaves') release(ctx, slaves(s), 'abolished', 'The tribe decided that no one is owned. Every slave became a member.');
   if (id === 'assembly') s.lastVoteQuarter = s.quarter;
   fact(ctx, { type: 'policy_enacted', ref: id, text: `${def.name} is now the way of the tribe.`, tone: 'good' });
 }

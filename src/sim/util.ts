@@ -22,6 +22,13 @@ export function expressed(p: Person, trait: TraitName): number {
 export const years = (p: Person) => Math.floor(p.age / 4);
 export const isAdult = (p: Person) => p.age >= ADULT_AGE;
 export const adults = (s: GameState) => s.people.filter(isAdult);
+/** A full member of the tribe. */
+export const isFree = (p: Person) => p.status === 'free';
+export const isNewcomer = (p: Person) => p.status === 'newcomer';
+export const isSlave = (p: Person) => p.status === 'slave';
+/** The adults whose opinion counts: grown members, not newcomers on trial and not slaves. */
+export const members = (s: GameState) => s.people.filter((p) => isAdult(p) && isFree(p));
+export const slaves = (s: GameState) => s.people.filter(isSlave);
 export const season = (s: GameState): Season => SEASONS[s.quarter % 4];
 export const yearOf = (s: GameState) => Math.floor(s.quarter / 4) + 1;
 
@@ -56,8 +63,8 @@ function defaultImpact(f: Fact): Impact | undefined {
   const n = f.who?.length ?? 0;
   if (f.type === 'birth') return { people: 1 };
   if (f.type === 'death') return { people: -1 };
-  if (f.type === 'joined') return { people: n };
-  if (f.type === 'left' || f.type === 'exiled') return { people: -n };
+  if (f.type === 'joined' || f.type === 'captured') return { people: n };
+  if (f.type === 'left' || f.type === 'exiled' || f.type === 'escaped' || f.type === 'taken') return { people: -n };
   return undefined;
 }
 
@@ -66,9 +73,9 @@ export function fact(ctx: Ctx, f: Fact): void {
   ctx.facts.push(impact ? { ...f, impact } : f);
 }
 
-/** The measures an impact is counted in. Approval and fear are averages over adults. */
+/** The measures an impact is counted in. Approval and fear are averages over free adults. */
 export function gauge(s: GameState): Record<ImpactKey, number> {
-  const grown = adults(s);
+  const grown = members(s);
   return {
     people: s.people.length,
     food: s.food,

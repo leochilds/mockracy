@@ -1,6 +1,7 @@
-import { die } from './demography';
+import { enslave, keepsSlaves } from './bondage';
+import { captives, die } from './demography';
 import type { GameState, Person } from './types';
-import { adults, avg, clamp, eff, expressed, fact, has, removePeople, season, years, type Ctx } from './util';
+import { adults, avg, clamp, eff, expressed, fact, has, isSlave, removePeople, season, years, type Ctx } from './util';
 
 /**
  * The chance that a person follows a law this quarter. Conformity matters most,
@@ -31,7 +32,19 @@ function punish(ctx: Ctx, p: Person, offence: string, grave = false): boolean {
   p.fear = clamp(p.fear + 12);
   p.approval = clamp(p.approval - 6);
   p.offences += 1;
-  if (has(s, 'exile') && (grave || p.offences >= 2)) {
+  const serious = grave || p.offences >= 2;
+  // A slave who kills is killed. There is nowhere further down to send them.
+  if (isSlave(p)) {
+    if (grave) {
+      die(ctx, p, 'execution', `${p.name}, a slave, was put to death for ${offence}.`);
+      return true;
+    }
+  } else if (serious && eff(s, 'bondage')) {
+    // Where anyone can be bound, the tribe keeps its offenders and their labour.
+    enslave(ctx, [p], offence, `${p.name} was made a slave for ${offence}.`);
+    return false;
+  }
+  if (has(s, 'exile') && serious) {
     fact(ctx, { type: 'exiled', who: [p.id], ref: offence, tone: 'bad', text: `${p.name} was exiled for ${offence}.` });
     removePeople(s, [p.id]);
     return true;
@@ -52,6 +65,18 @@ export function violenceChance(s: GameState, p: Person): number {
  */
 export function tabooHold(s: GameState): number {
   return 0.9 * Math.min(1, 60 / Math.max(1, s.people.length));
+}
+
+/** What one season's raiding adds to the neighbours' enmity. */
+export const RAID_ENMITY = 5;
+
+/**
+ * The neighbours forgive slowly. Left alone, their enmity settles at a wary distance; trade
+ * settles it lower still.
+ */
+export function coolEnmity(s: GameState): void {
+  const rest = has(s, 'trade') ? 5 : 15;
+  s.enmity = Math.round((s.enmity + (rest - s.enmity) * (has(s, 'trade') ? 0.12 : 0.06)) * 10) / 10;
 }
 
 /** Fights and theft. Returns violent incidents per adult, which children learn from. */
@@ -98,6 +123,18 @@ export function conflict(ctx: Ctx): number {
       s.food += loot;
       fact(ctx, { type: 'raid_out', ref: 'raiding', amount: loot, impact: { food: loot }, tone: 'neutral', text: `A raiding party of ${party.length} brought back ${loot} food from the neighbours.` });
       for (const p of party) if (rng.chance(0.01)) die(ctx, p, 'violence', `${p.name} was killed on a raid.`);
+      s.enmity = clamp(s.enmity + RAID_ENMITY);
+      if (keepsSlaves(s)) {
+        // Each handful of raiders has a chance of bringing someone back. The neighbours only have so many to lose.
+        let taken = 0;
+        for (let i = 0; i < Math.floor(party.length / 4); i++) if (rng.chance(0.45 * nerve)) taken++;
+        taken = Math.min(taken, 4);
+        if (taken) {
+          const group = captives(ctx, taken);
+          s.enmity = clamp(s.enmity + 2 * taken);
+          fact(ctx, { type: 'captured', ref: 'raiding', who: group.map((q) => q.id), amount: group.length, tone: 'neutral', text: `The raiding party brought back ${group.length} ${group.length === 1 ? 'captive' : 'captives'} to be slaves.` });
+        }
+      }
     }
   }
   return incidents / Math.max(1, adults(s).length);

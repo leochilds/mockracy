@@ -1,11 +1,11 @@
 import { GOVERNANCE } from '../content/governance';
 import { POLICY_BY_ID } from '../content/policies';
 import { TRAITS, type GameState, type GovernanceId, type Person } from './types';
-import { adults, avg, clamp, eff, expressed, fact, has, measured, person, removePeople, round1, years, type Ctx } from './util';
+import { avg, clamp, eff, expressed, fact, has, isSlave, measured, members, person, removePeople, round1, years, type Ctx } from './util';
 
 /** Who holds power under a given form of governance. */
 export function pickLeader(s: GameState, form: GovernanceId): Person | undefined {
-  const grown = adults(s);
+  const grown = members(s);
   if (!grown.length) return undefined;
   const best = (score: (p: Person) => number) => grown.reduce((a, b) => (score(b) > score(a) ? b : a));
   if (form === 'elder') return best((p) => p.age);
@@ -27,7 +27,15 @@ export function policyFeeling(p: Person, policyId: string): number {
 
 /** The approval a person is drifting toward. Opinion follows temperament, food and policy. */
 export function approvalTarget(s: GameState, p: Person, violenceRate: number): number {
+  // A slave does not weigh the government's policies. They think of it what their own condition allows:
+  // little, a little more with time, and more if there is a way out for them or their children.
+  if (isSlave(p)) {
+    const settled = Math.min(10, (s.quarter - p.boundSince) / 4);
+    return clamp(12 + settled + (eff(s, 'manumit') ? 16 : 0) + (eff(s, 'freeBirth') ? 5 : 0) - (eff(s, 'slavesLast') ? 6 : 0) - p.hunger * 0.6);
+  }
   let target = 50;
+  // Someone kept waiting for a place thinks less of the tribe that keeps them waiting.
+  if (p.status === 'newcomer') target -= eff(s, 'bornOnly') ? 12 : 5;
   if (s.governance === 'elder') target += (expressed(p, 'conformity') - 50) * 0.25;
   if (s.governance === 'leader') target += 4 + (expressed(p, 'cooperation') - 50) * 0.1;
   if (s.governance === 'strongest') target += -10 + (expressed(p, 'conformity') - 50) * 0.15 - (expressed(p, 'boldness') - 50) * 0.15;
@@ -41,6 +49,8 @@ export function approvalTarget(s: GameState, p: Person, violenceRate: number): n
 export function fearTarget(s: GameState, p: Person): number {
   let target = governanceOf(s)?.baseFear ?? 0;
   for (const id of s.policies) target += POLICY_BY_ID[id]?.fear ?? 0;
+  // Slaves are held by force, so they fear whatever force the government has, and more.
+  if (isSlave(p)) target = target * 1.2 + 14;
   // Bold people are harder to frighten.
   return clamp(target * (1.3 - (expressed(p, 'boldness') / 100) * 0.6));
 }
@@ -53,8 +63,9 @@ export function updateOpinion(ctx: Ctx, violenceRate: number): void {
   }
 }
 
-export const avgApproval = (s: GameState) => avg(adults(s).map((p) => p.approval));
-export const avgFear = (s: GameState) => avg(adults(s).map((p) => p.fear));
+/** What the tribe thinks of its government, and how much it fears it. Slaves are not asked. */
+export const avgApproval = (s: GameState) => avg(members(s).map((p) => p.approval));
+export const avgFear = (s: GameState) => avg(members(s).map((p) => p.fear));
 export const authorityCap = (s: GameState) => (governanceOf(s)?.authorityCap ?? 0) + eff(s, 'authorityCap');
 export interface AuthoritySource {
   label: string;
@@ -69,7 +80,7 @@ export interface AuthoritySource {
  * costs authority once, when it is enacted.
  */
 export function authoritySources(s: GameState): AuthoritySource[] {
-  const grown = adults(s);
+  const grown = members(s);
   const out: AuthoritySource[] = [];
   if (s.governance === 'elder') {
     const conformity = avg(grown.map((p) => expressed(p, 'conformity')));

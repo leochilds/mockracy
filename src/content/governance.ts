@@ -30,7 +30,7 @@ export const GOVERNANCE: Record<GovernanceId, GovernanceDef> = {
     strengths: 'The most authority, and law is cheap to impose.',
     risk: 'Fear fades unless it is maintained, and the bold and aggressive will try to take your place.',
     authorityCap: 50,
-    discounts: { Law: 0.7 },
+    discounts: { Law: 0.7, Belonging: 0.8 },
     baseFear: 34,
     plotFactor: 2.2,
   },

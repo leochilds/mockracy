@@ -141,3 +141,19 @@ Then('that person is no longer in the tribe', function (this: GameWorld) {
 Then('that person is still in the tribe', function (this: GameWorld) {
   assert.ok(person(this.state, this.subject));
 });
+
+Then('the children are slaves', function (this: GameWorld) {
+  assert.ok(group(this, 'children').every((p) => p.status === 'slave'));
+});
+
+Then('the children are free', function (this: GameWorld) {
+  assert.ok(group(this, 'children').every((p) => p.status === 'free'));
+});
+
+Then('the strangers are members', function (this: GameWorld) {
+  assert.ok(group(this, 'strangers').every((p) => p.status === 'free'));
+});
+
+Then('the strangers are newcomers', function (this: GameWorld) {
+  assert.ok(group(this, 'strangers').every((p) => p.status === 'newcomer'));
+});

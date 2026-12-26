@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { GOVERNANCE } from '../content/governance';
-import { ERA_POPULATION, authorityCap, authorityIncome, authoritySources, avgApproval, avgFear, conspirators, has, person, policyFeeling, situations, type GameState } from '../sim';
+import { ERA_POPULATION, authorityCap, authorityIncome, authoritySources, avgApproval, avgFear, conspirators, has, person, policyFeeling, restless, situations, type GameState } from '../sim';
 import { HistoryChart, TraitChart } from './Charts';
 import { EndScreen } from './EndScreen';
 import { EventModal } from './EventModal';
@@ -55,6 +55,9 @@ function watchList(s: GameState): string[] {
   const plotters = conspirators(s);
   if (plotters.length) out.push(`${plotters.length} ${plotters.length === 1 ? 'person is' : 'people are'} aggressive, bold and unhappy enough to move against you: ${plotters.slice(0, 4).map((p) => p.name).join(', ')}${plotters.length > 4 ? ' and others' : ''}.`);
   if (s.lowApprovalStreak > 0) out.push(s.governance === 'strongest' ? `The tribe has hated its ruler without fearing them for ${s.lowApprovalStreak} ${s.lowApprovalStreak === 1 ? 'season' : 'seasons'}. It will rise up if this goes on.` : `Approval has been dangerously low for ${s.lowApprovalStreak} ${s.lowApprovalStreak === 1 ? 'season' : 'seasons'}.`);
+  const angry = restless(s);
+  if (angry.length >= 3) out.push(`${angry.length} slaves are neither afraid nor reconciled enough to be relied on. They may rise together.`);
+  if (s.enmity >= 40) out.push(`The neighbours have reason to hate the tribe (enmity ${Math.round(s.enmity)} of 100). Expect raiders more often, and more of them.`);
   if (s.game < 35) out.push('Game is getting scarce. Hunters are bringing back less.');
   if (s.lastFed < 0.9) out.push('The tribe is not getting enough to eat. Hungry people stop having children, break laws and leave.');
   if (has(s, 'roaming') && s.people.length > 50) out.push('The land cannot feed many more foragers. A roaming tribe this size needs another way to eat.');
@@ -85,6 +88,9 @@ export function Dashboard({ game }: { game: GameApi }) {
   const net = authorityIncome(state);
   const cap = authorityCap(state);
   const watch = watchList(state);
+  const owned = state.people.filter((p) => p.status === 'slave').length;
+  const waiting = state.people.filter((p) => p.status === 'newcomer').length;
+  const standing = [owned ? `${owned} ${owned === 1 ? 'slave' : 'slaves'}` : '', waiting ? `${waiting} ${waiting === 1 ? 'newcomer' : 'newcomers'}` : ''].filter(Boolean).join(', ');
   const ended = state.phase === 'ended';
   // The part of the picture of society the player has picked: a policy, a trait or feeling, or a situation.
   const [picked, setPicked] = useState<string | null>(null);
@@ -120,7 +126,7 @@ export function Dashboard({ game }: { game: GameApi }) {
           <NewGame game={game} />
         </div>
         <div className="stats">
-          <Stat label="People" value={state.people.length} help="Everyone in the tribe, children included." />
+          <Stat label="People" value={state.people.length} note={standing || undefined} help="Everyone in the tribe, children included. Slaves and newcomers count as people but are not asked what they think: approval, fear and the cost of a change are counted among members only." />
           <Stat label="Food stored" value={Math.round(state.food)} note={`${Math.round(state.lastFed * 100)}% fed`} help="Food kept for the seasons ahead, and how well the tribe ate last season. Food spoils unless it is stored properly." />
           <Stat label="Materials" value={Math.round(state.materials)} help="Wood, hide and stone. Needed for building. Made mostly by makers." />
           <Stat label="Authority" value={state.authority} note={`${net >= 0 ? '+' : '\u2212'}${Math.abs(net)} a season, up to ${authorityCap(state)}`} help="What you spend to enact policies. Enacting costs authority once; nothing drains it afterwards. The Authority panel shows where each season's gain comes from." />

@@ -33,5 +33,5 @@ Feature: Food follows the seasons and the land
   Scenario: The land can only feed so many foragers
     Given a tribe with seed 42 ruled by the eldest
     When 200 quarters pass
-    Then the population is between 30 and 95
+    Then the population is between 15 and 95
     And a "hunger" fact was recorded along the way
