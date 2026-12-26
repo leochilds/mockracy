@@ -141,7 +141,6 @@ export interface PolicyDef {
   category: string;
   description: string;
   cost: number;
-  upkeep: number;
   /** Materials spent when enacted. */
   materialCost?: number;
   /** Only one policy in an exclusive group can be active. Enacting one replaces the other. */

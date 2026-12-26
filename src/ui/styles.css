@@ -230,3 +230,11 @@ h4 { margin: 0 0 4px; font-size: 0.86rem; font-weight: 700; }
 .dir-up { border-color: #257de0; }
 .dir-down { border-color: #f47230; border-style: dashed; }
 .dot-faded { opacity: 0.22; }
+
+/* ---- Authority ---- */
+.authority h2 { margin: 0; }
+.authority-now { font-variant-numeric: tabular-nums; }
+.authority-now strong { font-size: 1.3rem; font-weight: 800; }
+.sources { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; font-size: 0.87rem; }
+.sources li { display: grid; grid-template-columns: 40px 1fr; gap: 8px; align-items: baseline; }
+.source-amount { font-weight: 800; font-variant-numeric: tabular-nums; }

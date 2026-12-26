@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { GOVERNANCE } from '../content/governance';
-import { ERA_POPULATION, authorityCap, authorityIncome, avgApproval, avgFear, conspirators, has, person, policyFeeling, situations, upkeep, type GameState } from '../sim';
+import { ERA_POPULATION, authorityCap, authorityIncome, authoritySources, avgApproval, avgFear, conspirators, has, person, policyFeeling, situations, type GameState } from '../sim';
 import { HistoryChart, TraitChart } from './Charts';
 import { EndScreen } from './EndScreen';
 import { EventModal } from './EventModal';
@@ -35,8 +35,6 @@ function watchList(s: GameState): string[] {
   if (s.game < 35) out.push('Game is getting scarce. Hunters are bringing back less.');
   if (s.lastFed < 0.9) out.push('The tribe is not getting enough to eat. Hungry people stop having children, break laws and leave.');
   if (has(s, 'roaming') && s.people.length > 50) out.push('The land cannot feed many more foragers. A roaming tribe this size needs another way to eat.');
-  const net = authorityIncome(s) - upkeep(s);
-  if (net < 0) out.push('Your policies cost more authority to uphold than you gain. The costliest will lapse when authority runs out.');
   return out;
 }
 
@@ -61,7 +59,8 @@ export function Dashboard({ game }: { game: GameApi }) {
   const [selected, setSelected] = useState<number | null>(null);
   const gov = GOVERNANCE[state.governance!];
   const leader = person(state, state.leaderId);
-  const net = Math.round((authorityIncome(state) - upkeep(state)) * 10) / 10;
+  const net = authorityIncome(state);
+  const cap = authorityCap(state);
   const watch = watchList(state);
   const ended = state.phase === 'ended';
   // The part of the picture of society the player has picked: a policy, a trait or feeling, or a situation.
@@ -100,7 +99,7 @@ export function Dashboard({ game }: { game: GameApi }) {
           <Stat label="People" value={state.people.length} help="Everyone in the tribe, children included." />
           <Stat label="Food stored" value={Math.round(state.food)} note={`${Math.round(state.lastFed * 100)}% fed`} help="Food kept for the seasons ahead, and how well the tribe ate last season. Food spoils unless it is stored properly." />
           <Stat label="Materials" value={Math.round(state.materials)} help="Wood, hide and stone. Needed for building. Made mostly by makers." />
-          <Stat label="Authority" value={state.authority} note={`${net >= 0 ? '+' : '\u2212'}${Math.abs(net)} a season, up to ${authorityCap(state)}`} help="What you spend to enact policies. Where it comes from depends on your form of governance." />
+          <Stat label="Authority" value={state.authority} note={`${net >= 0 ? '+' : '\u2212'}${Math.abs(net)} a season, up to ${authorityCap(state)}`} help="What you spend to enact policies. Enacting costs authority once; nothing drains it afterwards. The Authority panel shows where each season's gain comes from." />
           <Stat label="Approval" value={Math.round(avgApproval(state))} help="What adults think of your government, 0 to 100. It is not the same as how they behave." />
           <Stat label="Fear" value={Math.round(avgFear(state))} help="How afraid adults are of your government, 0 to 100. Frightened people obey, and do not challenge openly." />
         </div>
@@ -145,6 +144,29 @@ export function Dashboard({ game }: { game: GameApi }) {
         </section>
 
         <section className="col col-policy">
+          <div className="card authority" aria-label="Authority">
+            <div className="row-between">
+              <h2>Authority</h2>
+              <span className="authority-now"><strong>{state.authority}</strong> of {cap}</span>
+            </div>
+            <div className="growth" role="img" aria-label={`${state.authority} of ${cap} authority held`}>
+              <div style={{ width: `${Math.min(100, (state.authority / cap) * 100)}%` }} />
+            </div>
+            <p className="small">
+              You spend authority once to enact a policy; keeping it in force costs nothing. Each season you gain <strong>{net}</strong>
+              {state.authority >= cap ? ', but you are holding as much as you can, so it is wasted until you spend some.' : ', from:'}
+            </p>
+            <ul className="sources">
+              {authoritySources(state).map((x) => (
+                <li key={x.label}>
+                  <span className="source-amount">+{x.amount}</span>
+                  <span>
+                    <strong>{x.label}.</strong> <span className="muted">{x.detail}</span>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
           <PolicyPanel state={state} game={game} onTrace={(id) => pick(`policy:${id}`)} />
           <div className="card">
             <h2>{game.turn ? `Last season: ${when(Math.max(0, state.quarter - 1)).toLowerCase()}` : 'The beginning'}</h2>

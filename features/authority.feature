@@ -60,3 +60,22 @@ Feature: Where authority comes from
     And an adult aged 30 with natural Boldness 5 called "the timid one"
     When 8 quarters pass
     Then that person's fear is greater than the fear of the person before
+
+  Scenario: The player can see where authority comes from
+    Given a tribe with seed 42 ruled by the eldest
+    Then authority has a source called "A tribe that follows custom"
+    And the sources of authority add up to the authority gained each season
+
+  Scenario: A policy that brings authority is listed as a source
+    Given a tribe with seed 42 ruled by the strongest
+    And the tribe has 20 authority
+    When the player enacts "tribute"
+    Then authority has a source called "Tribute to the leader"
+    And the sources of authority add up to the authority gained each season
+
+  Scenario: The authority gained in a season is what the sources said
+    Given a tribe with seed 42 ruled by the eldest
+    And the tribe has 0 authority
+    And the authority gained each season is noted
+    When 1 quarter passes
+    Then the tribe gained about the noted authority
