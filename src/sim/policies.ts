@@ -8,6 +8,8 @@ export interface Consent {
   /** Adults who want the change, who oppose it, and all adults. */
   for: number;
   against: number;
+  /** Adults who oppose it but are too afraid of the government to say so. They do not count against. */
+  silenced: number;
   adults: number;
   /** What the change costs compared with a tribe that does not care either way: 0.4 to 1.6. */
   multiplier: number;
@@ -32,14 +34,22 @@ export function feelingAboutChange(s: GameState, p: Person, id: string, kind: 'e
   return f + ((expressed(p, 'curiosity') - expressed(p, 'conformity')) / 50) * 2 + p.hunger / 20;
 }
 
+/** Someone this afraid of the government keeps their objections to themselves. */
+export const COWED = 40;
+
 /** Who is for and against a change, and what that does to its cost. */
 export function consent(s: GameState, id: string, kind: 'enact' | 'repeal' = 'enact'): Consent {
   const grown = adults(s);
-  const feelings = grown.map((p) => feelingAboutChange(s, p, id, kind));
-  const yes = feelings.filter((f) => f > 0.5).length;
-  const no = feelings.filter((f) => f < -0.5).length;
+  let yes = 0;
+  let no = 0;
+  let silenced = 0;
+  for (const p of grown) {
+    const f = feelingAboutChange(s, p, id, kind);
+    if (f > 0.5) yes++;
+    else if (f < -0.5) p.fear >= COWED ? silenced++ : no++;
+  }
   const net = grown.length ? (yes - no) / grown.length : 0;
-  return { for: yes, against: no, adults: grown.length, multiplier: 1 - 0.6 * net };
+  return { for: yes, against: no, silenced, adults: grown.length, multiplier: 1 - 0.6 * net };
 }
 
 /** What a policy would cost a tribe that did not care either way. */

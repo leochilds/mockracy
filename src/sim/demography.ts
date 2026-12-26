@@ -98,7 +98,7 @@ export function births(ctx: Ctx): void {
     if (s.quarter - w.lastBirthQuarter < 6) continue;
     const father = byId.get(w.partnerId);
     if (!father) continue;
-    const p = 0.14 * boost * clamp(1 - w.hunger / 60, 0, 1) * (w.health / 100);
+    const p = 0.16 * boost * clamp(1 - w.hunger / 60, 0, 1) * (w.health / 100);
     if (!rng.chance(p)) continue;
     bearChild(ctx, w, father);
     if (rng.chance(0.012)) die(ctx, w, 'childbirth', `${w.name} died in childbirth.`);

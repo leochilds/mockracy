@@ -59,10 +59,9 @@ Feature: Wild animals
 
   Scenario: Vermin spoil less when there are proper stores
     Given a settled tribe keeping herds with a palisade
-    And the tribe has 30 authority
+    And "food_stores" and "storytelling" are in force
     And the food stock is 100
-    When the player enacts "food_stores"
-    And the event "pests_in_stores" occurs
+    When the event "pests_in_stores" occurs
     Then the food stock is greater than 85
 
   Scenario: Vermin spoil much more without stores

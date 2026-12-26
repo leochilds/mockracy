@@ -49,3 +49,11 @@ Then('the picture of society has no links from {string}', function (this: GameWo
 Then('the picture of society has links from {string}', function (this: GameWorld, id: string) {
   assert.ok(societyLinks(this.state).some((l) => l.from === `policy:${id}`));
 });
+
+Then('nobody was exiled for a first offence short of killing', function (this: GameWorld) {
+  const caught = new Set<number>();
+  for (const f of this.seen) {
+    if (f.type === 'punished') caught.add(f.who![0]);
+    if (f.type === 'exiled' && f.ref === 'violence') assert.ok(caught.has(f.who![0]), `${f.text} (first offence)`);
+  }
+});

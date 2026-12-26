@@ -162,3 +162,9 @@ Given('the adults for enacting {string} are counted', function (this: GameWorld,
 Then('more adults are for enacting {string} than were counted', function (this: GameWorld, id: string) {
   assert.ok(consent(this.state, id).for > this.notes.inFavour, `${consent(this.state, id).for} for, was ${this.notes.inFavour}`);
 });
+
+Then('nobody is openly against enacting {string}', function (this: GameWorld, id: string) {
+  const c = consent(this.state, id);
+  assert.equal(c.against, 0);
+  assert.ok(c.silenced > 0);
+});

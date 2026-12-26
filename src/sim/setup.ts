@@ -12,7 +12,7 @@ export function blankPerson(id: number, sex: Sex, age: number, nature: Traits, n
     nature, nurture: zeroTraits(),
     approval: 55, fear: 8, health: 90, hunger: 0,
     role: age >= ADULT_AGE ? 'forage' : 'child',
-    lastBirthQuarter: -99, outsider: false,
+    lastBirthQuarter: -99, outsider: false, offences: 0,
   };
 }
 

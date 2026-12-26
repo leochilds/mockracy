@@ -20,13 +20,18 @@ export function compliance(s: GameState): number {
   return grown.length ? avg(grown.map(obeyChance)) : 1;
 }
 
-/** An offender may be caught, if anyone is looking. Returns true if they were exiled. */
-function punish(ctx: Ctx, p: Person, offence: string): boolean {
+/**
+ * An offender may be caught, if anyone is looking. Returns true if they were exiled.
+ * Exile is for killers and for those caught a second time: casting out everyone who throws
+ * a punch would empty the tribe.
+ */
+function punish(ctx: Ctx, p: Person, offence: string, grave = false): boolean {
   const { s, rng } = ctx;
   if (p.id === s.leaderId || !rng.chance(clamp(eff(s, 'catchRate'), 0, 0.9))) return false;
   p.fear = clamp(p.fear + 12);
   p.approval = clamp(p.approval - 6);
-  if (has(s, 'exile')) {
+  p.offences += 1;
+  if (has(s, 'exile') && (grave || p.offences >= 2)) {
     fact(ctx, { type: 'exiled', who: [p.id], ref: offence, tone: 'bad', text: `${p.name} was exiled for ${offence}.` });
     removePeople(s, [p.id]);
     return true;
@@ -38,7 +43,7 @@ function punish(ctx: Ctx, p: Person, offence: string): boolean {
 /** The chance that a person attacks someone this quarter, before any taboo. */
 export function violenceChance(s: GameState, p: Person): number {
   const a = expressed(p, 'aggression') / 100;
-  return (0.003 + a * a * a * 0.09) * (1 + p.hunger / 60) * Math.max(0.2, 1 + eff(s, 'violence')) * (1 - p.fear / 250);
+  return (0.003 + a * a * a * 0.09) * (1 + p.hunger / 60) * Math.max(0.2, 1 + eff(s, 'violence')) * Math.max(0.2, 1 - p.fear / 130);
 }
 
 /**
@@ -63,7 +68,9 @@ export function conflict(ctx: Ctx): number {
     if (!others.length) break;
     const victim = rng.pick(others);
     incidents++;
+    let killed = false;
     if (rng.chance(0.08 + eff(s, 'lethality'))) {
+      killed = true;
       fact(ctx, { type: 'violence', who: [p.id, victim.id], ref: 'killing', tone: 'bad', text: `${p.name} killed ${victim.name} in a fight.` });
       die(ctx, victim, 'violence', `${victim.name} died of their wounds, aged ${years(victim)}.`);
       if (victim.id === s.leaderId) continue;
@@ -72,7 +79,7 @@ export function conflict(ctx: Ctx): number {
       victim.approval = clamp(victim.approval - 4);
       fact(ctx, { type: 'violence', who: [p.id, victim.id], ref: 'fight', tone: 'bad', text: `${p.name} attacked ${victim.name}.` });
     }
-    if (taboo || has(s, 'restitution') || has(s, 'chiefs_judgement')) punish(ctx, p, 'violence');
+    if (taboo || has(s, 'restitution') || has(s, 'chiefs_judgement')) punish(ctx, p, killed ? 'a killing' : 'violence', killed);
   }
 
   for (const p of adults(s)) {
@@ -90,7 +97,7 @@ export function conflict(ctx: Ctx): number {
       const loot = Math.round(party.length * 1.4 * nerve);
       s.food += loot;
       fact(ctx, { type: 'raid_out', ref: 'raiding', amount: loot, impact: { food: loot }, tone: 'neutral', text: `A raiding party of ${party.length} brought back ${loot} food from the neighbours.` });
-      for (const p of party) if (rng.chance(0.02)) die(ctx, p, 'violence', `${p.name} was killed on a raid.`);
+      for (const p of party) if (rng.chance(0.01)) die(ctx, p, 'violence', `${p.name} was killed on a raid.`);
     }
   }
   return incidents / Math.max(1, adults(s).length);

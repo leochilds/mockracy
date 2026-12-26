@@ -51,13 +51,23 @@ Feature: Laws ask, people decide
 
   Scenario: Exile removes offenders from the tribe
     Given a tribe with seed 42 ruled by the strongest
+    And the tribe has grown to 75 people
     And the tribe has 40 authority
     And everyone in the tribe has natural Aggression 90
     When the player enacts "guards"
     And the player enacts "chiefs_judgement"
     And the player enacts "exile"
-    And 12 quarters pass
+    And 24 quarters pass
     Then an "exiled" fact was recorded along the way
+    And nobody was exiled for a first offence short of killing
+
+  Scenario: Frightened people keep their hands to themselves
+    Given a tribe with seed 42 ruled by the strongest
+    And everyone in the tribe has natural Aggression 80
+    And everyone in the tribe has fear 0
+    Then the "violence" situation is above level 60
+    When everyone in the tribe has fear 90
+    Then the "violence" situation is below level 40
 
   Scenario: A taboo holds a small tribe where everyone knows everyone
     Given a tribe with seed 42 ruled by the eldest

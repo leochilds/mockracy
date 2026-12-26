@@ -254,3 +254,4 @@ h4 { margin: 0 0 4px; font-size: 0.86rem; font-weight: 700; }
 .consent-for { background: #257de0; }
 .consent-rest { flex: 1; }
 .consent-against { background: #f47230; }
+.consent-silenced { background: repeating-linear-gradient(135deg, #f9b996 0 3px, #e3e8e0 3px 6px); }

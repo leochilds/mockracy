@@ -38,6 +38,8 @@ export interface Person {
   lastBirthQuarter: number;
   /** True if the person joined from outside the tribe. */
   outsider: boolean;
+  /** Times this person has been caught breaking the peace. */
+  offences: number;
 }
 
 export type EndingKind = 'deposed' | 'voted_out' | 'coup' | 'uprising' | 'assassinated' | 'overrun' | 'dissolved' | 'era_complete';

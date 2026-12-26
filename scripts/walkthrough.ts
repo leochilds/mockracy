@@ -1,0 +1,134 @@
+// Write a walkthrough for each form of governance: npm run walkthroughs
+// Plays many games as that form's typical player, picks the most ordinary one that reaches a
+// village, and writes it out season by season, with the playthrough file beside it.
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { EVENT_BY_ID } from '../src/content/events';
+import { GOVERNANCE } from '../src/content/governance';
+import { POLICY_BY_ID } from '../src/content/policies';
+import { avgApproval, avgFear, consent, exportPlaythrough, policyCost, policyLinks, replay, situations, type GameState, type GovernanceId } from '../src/sim';
+import { playAs, type Played } from './players';
+
+const GAMES = 100;
+const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
+const median = (v: number[]) => [...v].sort((a, b) => a - b)[v.length >> 1];
+const spread = (v: number[]) => {
+  const s = [...v].sort((a, b) => a - b);
+  return Math.max(1, s[Math.floor(s.length * 0.75)] - s[Math.floor(s.length * 0.25)]);
+};
+
+/** The numbers a game is judged ordinary by. */
+function profile(g: Played): number[] {
+  const pop = (n: number) => g.state.history[Math.min(n, g.state.history.length - 1)].population;
+  const count = (type: string) => g.log.filter((x) => x.fact.type === type).length;
+  return [g.state.quarter, pop(20), pop(40), g.actions.filter((a) => a.type === 'EnactPolicy').length, count('death'), count('joined'), g.actions.filter((a) => a.type === 'ResolveEvent').length];
+}
+
+/** Why a player looking at the picture of society would do this now. */
+function reason(s: GameState, id: string): string {
+  const sits = situations(s);
+  const eased = policyLinks(s, id)
+    .filter((l) => l.sign < 0 && l.to.startsWith('situation:'))
+    .map((l) => sits.find((x) => `situation:${x.id}` === l.to)!)
+    .filter((x) => x && x.level >= 12)
+    .sort((a, b) => b.level - a.level)[0];
+  if (eased) return `${eased.name} is at ${eased.level}, and this lowers it.`;
+  const def = POLICY_BY_ID[id];
+  const shaped = Object.entries(def.nurture ?? {}).filter(([, v]) => v);
+  if (def.effects?.authority) return `It brings in ${def.effects.authority} authority every season.`;
+  if ((def.effects?.immigration ?? 1) > 1) return 'More strangers join, which is the fastest way to grow.';
+  if (def.fear) return 'It keeps the tribe afraid, which is where this government gets its authority.';
+  if (shaped.length) return `It shapes how children grow up: ${shaped.map(([t, v]) => `${v! > 0 ? 'more' : 'less'} ${t}`).join(', ')}.`;
+  return def.description;
+}
+
+function write(form: GovernanceId): void {
+  const all: Played[] = [];
+  for (let i = 0; i < GAMES; i++) all.push(playAs(1 + (i % 20), form, 1 + Math.floor(i / 20), 240));
+  const done = all.filter((g) => g.state.ending?.kind === 'era_complete');
+  const outcomes: Record<string, number> = {};
+  for (const g of all) outcomes[g.state.ending?.kind ?? 'ongoing'] = (outcomes[g.state.ending?.kind ?? 'ongoing'] ?? 0) + 1;
+  const profiles = done.map(profile);
+  const mid = profiles[0].map((_, k) => median(profiles.map((p) => p[k])));
+  const width = profiles[0].map((_, k) => spread(profiles.map((p) => p[k])));
+  const distance = (p: number[]) => p.reduce((a, v, k) => a + Math.abs(v - mid[k]) / width[k], 0);
+  const game = done[profiles.map(distance).reduce((best, d, i, arr) => (d < arr[best] ? i : best), 0)];
+  const seed = game.actions.length ? all.indexOf(game) % 20 + 1 : 1;
+  const states = replay(seed, game.actions);
+  const lengths = done.map((g) => g.state.quarter);
+  const gov = GOVERNANCE[form];
+
+  const out: string[] = [];
+  out.push(`# Walkthrough: ${gov.name.toLowerCase()}`, '');
+  out.push(`This is the most ordinary of ${GAMES} simulated games under this form of governance, not the fastest. The simulated player favours the policies this form makes natural, reads the picture of society, and makes no attempt to be efficient.`, '');
+  out.push(`- **Tribe number:** ${seed}`);
+  out.push(`- **This game:** a village in ${game.state.quarter} seasons (${Math.floor(game.state.quarter / 4)} years), ending with ${game.state.people.length} people.`);
+  out.push(`- **All ${GAMES} games:** ${done.length} reached a village, typically in ${median(lengths)} seasons (half of them between ${[...lengths].sort((a, b) => a - b)[Math.floor(lengths.length * 0.25)]} and ${[...lengths].sort((a, b) => a - b)[Math.floor(lengths.length * 0.75)]}).${Object.entries(outcomes).filter(([k]) => k !== 'era_complete').map(([k, v]) => (k === 'ongoing' ? ` ${v} had still not got there after 240 seasons.` : ` ${v} ended as "${k.replace('_', ' ')}".`)).join('')}`);
+  out.push('', '## How to follow it', '');
+  out.push(`1. Start a new game, enter tribe number **${seed}**, and choose **${gov.name}**.`);
+  out.push('2. Do exactly what each season lists, in order, then end the season. If a season is not listed, just end it.');
+  out.push('3. The game is deterministic: the same tribe number and the same decisions always give the same result. If anything differs from what is written here, a decision was missed.');
+  out.push(`4. To skip ahead or check your place, open "Replay and saved games" in the game and load \`${form}.json\` from this folder.`, '');
+  out.push('## The game, year by year', '');
+
+  let year = -1;
+  let quiet: number[] = [];
+  let lines: string[] = [];
+  const flush = (upTo: number) => {
+    if (year < 0) return;
+    const s = states.filter((x) => x.quarter === Math.min((year + 1) * 4, game.state.quarter)).pop()!;
+    const summary = `${s.people.length} people, ${Math.round(s.food)} food stored, approval ${Math.round(avgApproval(s))}, fear ${Math.round(avgFear(s))}, ${s.authority} authority`;
+    if (!lines.length) {
+      quiet.push(year + 1);
+    } else {
+      if (quiet.length) out.push(`**Year${quiet.length > 1 ? `s ${quiet[0]} to ${quiet[quiet.length - 1]}` : ` ${quiet[0]}`}:** nothing to decide. End each season.`, '');
+      quiet = [];
+      out.push(`### Year ${year + 1}`, '', ...lines, '', `At the end of the year: ${summary}.`, '');
+    }
+    lines = [];
+    void upTo;
+  };
+
+  game.actions.forEach((a, i) => {
+    const before = states[i];
+    const after = states[i + 1];
+    if (a.type === 'ChooseGovernance') return;
+    const y = Math.floor(before.quarter / 4);
+    // An event raised at the turn of a year is answered in the year it happened in.
+    const eventYear = a.type === 'ResolveEvent' ? Math.floor(Math.max(0, before.quarter - 1) / 4) : y;
+    if (eventYear !== year && a.type !== 'ResolveEvent') {
+      flush(y);
+      year = y;
+    } else if (year < 0) year = y;
+    const when = SEASONS[before.quarter % 4];
+    if (a.type === 'EnactPolicy') {
+      const def = POLICY_BY_ID[a.id];
+      const c = consent(before, a.id);
+      const replaced = after.facts.find((f) => f.type === 'policy_replaced');
+      lines.push(`- **${when}: ${replaced ? 'change to' : 'enact'} ${def.name}** (${def.category}) for ${policyCost(before, def)} authority. ${c.for} of ${c.adults} adults want it, ${c.against} ${c.against === 1 ? 'is' : 'are'} against${c.silenced ? `, ${c.silenced} more ${c.silenced === 1 ? 'is' : 'are'} too afraid to object` : ''}. ${reason(before, a.id)}`);
+    }
+    if (a.type === 'ResolveEvent') {
+      const e = before.pendingEvent!;
+      const def = EVENT_BY_ID[e.id];
+      const result = after.facts.filter((f) => f.type === 'event_result' || f.type === 'succession' || f.type === 'ending').map((f) => f.text).join(' ');
+      lines.push(`- **${SEASONS[(before.quarter + 3) % 4]}, when the season ends: ${def.title}.** Choose option ${a.choice + 1}, "${def.choices![a.choice].label}". ${result}`);
+    }
+    if (a.type === 'EndQuarter') {
+      const notable = after.facts.filter((f) => ['succession', 'warning', 'vote'].includes(f.type) || (f.type === 'event_result' && !after.pendingEvent) || f.type === 'event_averted');
+      for (const f of notable) lines.push(`- ${when}, after ending the season: ${f.text}`);
+    }
+  });
+  flush(year + 1);
+  if (quiet.length) out.push(`**Year${quiet.length > 1 ? `s ${quiet[0]} to ${quiet[quiet.length - 1]}` : ` ${quiet[0]}`}:** nothing to decide. End each season.`, '');
+  out.push('## How it ends', '', `${game.state.ending!.text}`, '');
+  out.push(`Ways of the tribe at the end: ${game.state.policies.map((id) => POLICY_BY_ID[id].name).join(', ')}.`, '');
+
+  mkdirSync('docs/walkthroughs', { recursive: true });
+  writeFileSync(`docs/walkthroughs/${form}.md`, out.join('\n'));
+  const file = exportPlaythrough(seed, game.actions);
+  writeFileSync(`docs/walkthroughs/${form}.json`, file + '\n');
+  const expected = { ending: 'era_complete', quarter: game.state.quarter, population: game.state.people.length, rng: game.state.rng };
+  writeFileSync(`tests/playthroughs/walkthrough-${form}.json`, JSON.stringify({ ...JSON.parse(file), expected }) + '\n');
+  console.log(`${form}: tribe ${seed}, ${game.state.quarter} seasons; ${done.length}/${GAMES} reached a village, median ${median(lengths)}`, outcomes);
+}
+
+for (const form of ['elder', 'leader', 'strongest'] as GovernanceId[]) write(form);
