@@ -13,7 +13,12 @@ Given('another new game with seed {int}', function (this: GameWorld, seed: numbe
 
 Given('a tribe with seed {int} ruled by the {word}', function (this: GameWorld, seed: number, form: string) {
   this.start(seed);
-  this.act({ type: 'ChooseGovernance', form: form as GovernanceId });
+  this.act({ type: 'ChooseGovernance', form: (form === 'eldest' ? 'elder' : form) as GovernanceId });
+});
+
+Given('a tribe with seed {int} led by a natural leader', function (this: GameWorld, seed: number) {
+  this.start(seed);
+  this.act({ type: 'ChooseGovernance', form: 'leader' });
 });
 
 When('the player chooses governance {string}', function (this: GameWorld, form: string) {
@@ -81,4 +86,25 @@ Then('the leader is an adult', function (this: GameWorld) {
 
 Then("everyone's fear is at least {int}", function (this: GameWorld, n: number) {
   assert.ok(this.state.people.every((p) => p.fear >= n));
+});
+
+Then('at least {int} {string} fact(s) was/were recorded along the way', function (this: GameWorld, n: number, type: string) {
+  const count = this.seen.filter((f) => f.type === type).length;
+  assert.ok(count >= n, `found ${count}`);
+});
+
+Then('a {string} fact was recorded along the way', function (this: GameWorld, type: string) {
+  assert.ok(this.seen.some((f) => f.type === type), `facts: ${[...new Set(this.seen.map((f) => f.type))].join(', ')}`);
+});
+
+Then('no {string} fact was recorded along the way', function (this: GameWorld, type: string) {
+  assert.ok(!this.seen.some((f) => f.type === type));
+});
+
+Then('a {string} fact is recorded', function (this: GameWorld, type: string) {
+  assert.ok(this.state.facts.some((f) => f.type === type), `facts: ${this.state.facts.map((f) => f.type).join(', ')}`);
+});
+
+Then('no {string} fact is recorded', function (this: GameWorld, type: string) {
+  assert.ok(!this.state.facts.some((f) => f.type === type));
 });

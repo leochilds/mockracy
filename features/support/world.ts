@@ -1,5 +1,5 @@
 import { setWorldConstructor, World } from '@cucumber/cucumber';
-import { newGame, step, type Action, type GameState } from '../../src/sim';
+import { newGame, step, type Action, type Fact, type GameState } from '../../src/sim';
 
 /** Recursively freeze, so any attempt to modify a past state throws. */
 export function deepFreeze<T>(o: T): T {
@@ -20,6 +20,8 @@ export class GameWorld extends World {
   subject = 0;
   /** Named values a scenario wants to compare later. */
   notes: Record<string, number> = {};
+  /** Every fact since the scenario began. */
+  seen: Fact[] = [];
 
   start(seed: number) {
     this.seed = seed;
@@ -39,6 +41,7 @@ export class GameWorld extends World {
     this.past.push({ state: this.state, json: JSON.stringify(this.state) });
     this.actions.push(action);
     this.state = deepFreeze(step(this.state, action));
+    this.seen.push(...this.state.facts);
   }
 
   /** End quarters, taking the first option of any event that comes up. */
