@@ -120,3 +120,16 @@ test('Given policies that exclude each other, when I open the choice, then the o
   await expect(page.getByRole('button', { name: /Change from roaming for \d+ authority/ })).toBeVisible();
   await shot(page, '9-options');
 });
+
+test('Given a game in progress, when I ask for a new game and confirm, then I am choosing a form of governance for a new tribe', async ({ page }) => {
+  await page.getByRole('article').filter({ hasText: 'A natural leader' }).getByRole('button', { name: 'Govern this way' }).click();
+  await page.getByRole('button', { name: 'End spring' }).click();
+  await page.getByRole('button', { name: 'Carry on' }).click();
+  await page.getByRole('button', { name: 'New game' }).click();
+  await page.getByRole('button', { name: 'Keep playing' }).click();
+  await expect(page.getByRole('button', { name: 'End summer' })).toBeVisible();
+  await page.getByRole('button', { name: 'New game' }).click();
+  await shot(page, '9-new-game');
+  await page.getByRole('button', { name: 'Start a new tribe' }).click();
+  await expect(page.getByRole('heading', { name: 'Who governs?' })).toBeVisible();
+});
