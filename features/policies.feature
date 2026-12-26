@@ -4,23 +4,24 @@ Feature: Policies cost authority and have conditions
   Scenario: Enacting a policy spends authority
     Given a tribe with seed 42 led by a natural leader
     And the tribe has 10 authority
+    And the cost of enacting "storytelling" is noted
     When the player enacts "storytelling"
     Then the action is accepted
     And "storytelling" is in force
-    And the tribe has 6 authority left
+    And the authority spent is what was noted
 
   Scenario: A policy cannot be enacted without enough authority
     Given a tribe with seed 42 led by a natural leader
-    And the tribe has 2 authority
+    And the tribe has 0 authority
     When the player enacts "storytelling"
     Then the action is rejected
     And "storytelling" is not in force
 
   Scenario: Each form of governance finds some policies cheaper
     Given a tribe with seed 42 ruled by the eldest
-    And the tribe has 10 authority
-    When the player enacts "storytelling"
-    Then the tribe has 7 authority left
+    Then "storytelling" would cost an indifferent tribe 3 authority
+    Given a tribe with seed 42 ruled by the strongest
+    Then "storytelling" would cost an indifferent tribe 4 authority
 
   Scenario: Crops cannot be planted by a roaming tribe
     Given a tribe with seed 42 led by a natural leader
@@ -70,9 +71,10 @@ Feature: Policies cost authority and have conditions
     Given a tribe with seed 42 led by a natural leader
     And the tribe has 10 authority
     When the player enacts "storytelling"
+    And the cost of abandoning "storytelling" is noted
     And the player repeals "storytelling"
     Then "storytelling" is not in force
-    And the tribe has 4 authority left
+    And the authority spent is what was noted
 
   Scenario: A policy costs authority once and nothing after
     Given a tribe with seed 42 ruled by the eldest

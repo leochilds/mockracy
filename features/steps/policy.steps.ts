@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { Given, Then, When } from '@cucumber/cucumber';
 import { obeyChance } from '../../src/sim/behaviour';
 import { die } from '../../src/sim/demography';
-import { authorityIncome, authoritySources, avg, person } from '../../src/sim';
+import { authorityIncome, authoritySources, avg, baseCost, consent, person, policyCost, repealCost } from '../../src/sim';
+import { POLICY_BY_ID } from '../../src/content/policies';
 import type { GameWorld } from '../support/world';
 import { withCtx } from './people.steps';
 
@@ -107,4 +108,57 @@ Then('the sources of authority add up to the authority gained each season', func
 
 Then('the tribe gained about the noted authority', function (this: GameWorld) {
   assert.ok(Math.abs(this.state.authority - this.notes.income) <= 0.5, `has ${this.state.authority}, expected about ${this.notes.income}`);
+});
+
+const def = (id: string) => POLICY_BY_ID[id];
+
+Then('enacting {string} costs less than {int} authority', function (this: GameWorld, id: string, n: number) {
+  assert.ok(policyCost(this.state, def(id)) < n, `costs ${policyCost(this.state, def(id))}`);
+});
+
+Then('enacting {string} costs more than {int} authority', function (this: GameWorld, id: string, n: number) {
+  assert.ok(policyCost(this.state, def(id)) > n, `costs ${policyCost(this.state, def(id))}`);
+});
+
+Then('all adults are {word} enacting {string}', function (this: GameWorld, side: string, id: string) {
+  const c = consent(this.state, id);
+  assert.equal(side === 'for' ? c.for : c.against, c.adults, JSON.stringify(c));
+});
+
+Given('the cost of enacting {string} is noted', function (this: GameWorld, id: string) {
+  this.notes.cost = policyCost(this.state, def(id));
+  this.notes.authorityThen = this.state.authority;
+});
+
+Then('enacting {string} costs less than was noted', function (this: GameWorld, id: string) {
+  assert.ok(policyCost(this.state, def(id)) < this.notes.cost, `costs ${policyCost(this.state, def(id))}, was ${this.notes.cost}`);
+});
+
+Then('enacting {string} costs more than was noted', function (this: GameWorld, id: string) {
+  assert.ok(policyCost(this.state, def(id)) > this.notes.cost, `costs ${policyCost(this.state, def(id))}, was ${this.notes.cost}`);
+});
+
+Then('abandoning {string} costs more than abandoning {string}', function (this: GameWorld, a: string, b: string) {
+  assert.ok(repealCost(this.state, def(a)) > repealCost(this.state, def(b)), `${repealCost(this.state, def(a))} against ${repealCost(this.state, def(b))}`);
+});
+
+Then('the authority spent is what was noted', function (this: GameWorld) {
+  assert.equal(Math.round((this.notes.authorityThen - this.state.authority) * 10) / 10, this.notes.cost);
+});
+
+Given('the cost of abandoning {string} is noted', function (this: GameWorld, id: string) {
+  this.notes.cost = repealCost(this.state, def(id));
+  this.notes.authorityThen = this.state.authority;
+});
+
+Then('{string} would cost an indifferent tribe {int} authority', function (this: GameWorld, id: string, n: number) {
+  assert.equal(baseCost(this.state, def(id)), n);
+});
+
+Given('the adults for enacting {string} are counted', function (this: GameWorld, id: string) {
+  this.notes.inFavour = consent(this.state, id).for;
+});
+
+Then('more adults are for enacting {string} than were counted', function (this: GameWorld, id: string) {
+  assert.ok(consent(this.state, id).for > this.notes.inFavour, `${consent(this.state, id).for} for, was ${this.notes.inFavour}`);
 });

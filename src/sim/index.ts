@@ -3,7 +3,7 @@ export { step } from './step';
 export { newGame } from './setup';
 export { replay, finalState, exportPlaythrough, importPlaythrough } from './replay';
 export * from './util';
-export { enactBlocker, repealBlocker, policyCost, repealCost } from './policies';
+export { enactBlocker, repealBlocker, policyCost, repealCost, baseCost, consent, feelingAboutChange, type Consent } from './policies';
 export { authorityIncome, authorityCap, authoritySources, type AuthoritySource, avgApproval, avgFear, approvalTarget, policyFeeling, fearTarget } from './politics';
 export { obeyChance, compliance, violenceChance, tabooHold } from './behaviour';
 export { conspirators } from './events';
