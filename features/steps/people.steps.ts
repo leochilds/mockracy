@@ -22,7 +22,8 @@ function firstCouple(s: GameState): [Person, Person] {
   return [w, s.people.find((p) => p.id === w.partnerId)!];
 }
 
-Given('a(n) child/adult/elder aged {int} with natural {word} {int}', function (this: GameWorld, age: number, t: string, value: number) {
+function addSubject(this: GameWorld, age: number, t: string, value: number) {
+  this.notes.previous = this.subject;
   this.edit((s) => {
     const nature = zeroTraits();
     for (const k of Object.keys(nature) as TraitName[]) nature[k] = 50;
@@ -31,6 +32,11 @@ Given('a(n) child/adult/elder aged {int} with natural {word} {int}', function (t
     s.people.push(p);
     this.subject = p.id;
   });
+}
+
+Given('a(n) child/adult/elder aged {int} with natural {word} {int}', addSubject);
+Given('a(n) child/adult/elder aged {int} with natural {word} {int} called {string}', function (this: GameWorld, age: number, t: string, value: number, _name: string) {
+  addSubject.call(this, age, t, value);
 });
 
 Given("that person's parents both have natural {word} {int}", function (this: GameWorld, t: string, value: number) {

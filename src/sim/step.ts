@@ -1,5 +1,6 @@
 import { GOVERNANCE } from '../content/governance';
 import { pickLeader } from './politics';
+import { enact, repeal } from './policies';
 import { runQuarter } from './quarter';
 import { openRng } from './rng';
 import type { Action, GameState } from './types';
@@ -44,6 +45,11 @@ function apply(ctx: Ctx, action: Action): void {
       if (s.phase !== 'playing') return reject(ctx, s.phase === 'event' ? 'An event needs your decision first.' : 'Choose a form of governance first.');
       runQuarter(ctx);
       return;
+    }
+    case 'EnactPolicy':
+    case 'RepealPolicy': {
+      if (s.phase !== 'playing') return reject(ctx, 'Policies cannot be changed right now.');
+      return action.type === 'EnactPolicy' ? enact(ctx, action.id) : repeal(ctx, action.id);
     }
     default:
       return reject(ctx, 'That action is not available yet.');

@@ -1,6 +1,7 @@
 import { conflict } from './behaviour';
 import { agePeople, births, deaths, migration, pairUp, updateHealth } from './demography';
 import { assignRoles, distribute, produce } from './economy';
+import { collectAuthority, succession, updateOpinion } from './politics';
 import { summarise } from './setup';
 import { driftNurture } from './traits';
 import { type Ctx } from './util';
@@ -17,6 +18,9 @@ export function runQuarter(ctx: Ctx): void {
   births(ctx);
   migration(ctx);
   driftNurture(s, { violenceRate });
+  updateOpinion(ctx, violenceRate);
+  succession(ctx);
+  collectAuthority(ctx);
   agePeople(ctx);
   s.quarter += 1;
   s.history.push(summarise(s));

@@ -8,7 +8,7 @@ import { adults, avg, clamp, eff, expressed, fact, has, removePeople, season, ye
  * What someone thinks of the government is only one part of how they act.
  */
 export function obeyChance(p: Person): number {
-  const c = 0.2 + 0.45 * (expressed(p, 'conformity') / 100) + 0.3 * (p.fear / 100) + 0.2 * (p.approval / 100) - p.hunger / 200;
+  const c = 0.05 + 0.75 * (expressed(p, 'conformity') / 100) + 0.3 * (p.fear / 100) + 0.15 * (p.approval / 100) - p.hunger / 200;
   return clamp(c, 0.05, 0.98);
 }
 
@@ -49,7 +49,7 @@ export function conflict(ctx: Ctx): number {
   for (const p of adults(s)) {
     if (!s.people.includes(p) || years(p) > 60) continue;
     let chance = violenceChance(s, p);
-    if (taboo && obeys(ctx, p)) chance *= 0.25;
+    if (taboo && obeys(ctx, p)) chance *= 0.1;
     if (!rng.chance(chance)) continue;
     const others = adults(s).filter((q) => q.id !== p.id);
     if (!others.length) break;
