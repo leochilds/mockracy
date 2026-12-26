@@ -9,7 +9,7 @@ import { POLICY_BY_ID } from '../content/policies';
 import { PolicyPanel } from './PolicyPanel';
 import { ReplayTools, ViewingBanner } from './ReplayBar';
 import { FactList, ReportModal } from './ReportModal';
-import type { GameApi } from './store';
+import { randomSeed, type GameApi } from './store';
 import { seasonName, when, yearNumber } from './text';
 import { lensFor, SocietyDetail, SocietyWeb } from './SocietyWeb';
 import { LENSES, TribeField, type Lens, type Shade } from './TribeField';
@@ -24,6 +24,29 @@ function Stat({ label, value, note, help }: { label: string; value: string | num
       <span className="stat-value">{value}</span>
       {note && <span className="stat-note">{note}</span>}
     </div>
+  );
+}
+
+/** Leaving a game throws it away, so it asks first. */
+function NewGame({ game }: { game: GameApi }) {
+  const [asking, setAsking] = useState(false);
+  if (!asking) {
+    return (
+      <button type="button" className="topbar-link" onClick={() => setAsking(true)}>
+        New game
+      </button>
+    );
+  }
+  return (
+    <span className="new-game" role="group" aria-label="Start a new game">
+      Leave this tribe? Save it first under Replay and saved games if you want it back.
+      <button type="button" className="topbar-link" onClick={() => game.restart(randomSeed())}>
+        Start a new tribe
+      </button>
+      <button type="button" className="topbar-link" onClick={() => setAsking(false)}>
+        Keep playing
+      </button>
+    </span>
   );
 }
 
@@ -94,6 +117,7 @@ export function Dashboard({ game }: { game: GameApi }) {
             {seasonName(state)}, year {yearNumber(state)}. {gov.name}
             {leader ? `: ${leader.name}` : ''}.
           </p>
+          <NewGame game={game} />
         </div>
         <div className="stats">
           <Stat label="People" value={state.people.length} help="Everyone in the tribe, children included." />
