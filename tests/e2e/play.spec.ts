@@ -40,22 +40,36 @@ test('Given a tribe, when I end seasons, then time passes and a report appears',
       if (i > 3) await shot(page, '4-event');
       await choice.click();
     }
+    const carryOn = page.getByRole('button', { name: 'Carry on' });
+    if (await carryOn.isVisible()) await carryOn.click();
     const end = page.locator('.end-turn');
     if (await end.isEnabled()) await end.click();
   }
-  await expect(page.getByRole('heading', { name: 'What happened' })).toBeVisible();
-  await expect(page.locator('.report .fact').first()).toBeVisible();
+  const choice = page.locator('.choice:not([disabled])').first();
+  if (await choice.isVisible()) await choice.click();
+  await expect(page.getByRole('dialog').getByRole('heading', { name: /What happened in/ })).toBeVisible();
+  await expect(page.locator('.modal-report .fact').first()).toBeVisible();
+  await expect(page.locator('.modal-report .chip').first()).toBeVisible();
+  await shot(page, '5-report');
+  await page.getByRole('button', { name: 'Carry on' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: 'See what happened' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.locator('.dot-adult').first().click();
-  await expect(page.locator('.person')).toBeVisible();
-  await shot(page, '5-later');
+  await expect(page.locator('.person .radar svg')).toBeVisible();
+  await page.getByLabel('Shade by').selectOption('aggression');
+  await shot(page, '6-person');
 });
 
 test('Given a game in progress, when I reload the page, then the same game is restored', async ({ page }) => {
   await page.getByRole('article').filter({ hasText: 'The eldest rules' }).getByRole('button', { name: 'Govern this way' }).click();
   await page.locator('.end-turn').click();
+  await page.getByRole('button', { name: 'Carry on' }).click();
   const before = await page.evaluate(() => JSON.stringify((window as any).mockracy.state));
   await page.reload();
   await expect(page.getByRole('heading', { name: 'The tribe', exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
   const after = await page.evaluate(() => JSON.stringify((window as any).mockracy.state));
   expect(after).toBe(before);
 });
@@ -63,6 +77,7 @@ test('Given a game in progress, when I reload the page, then the same game is re
 test('Given a playthrough, when I look back, then I see an earlier point and cannot change it', async ({ page }) => {
   await page.getByRole('article').filter({ hasText: 'The eldest rules' }).getByRole('button', { name: 'Govern this way' }).click();
   await page.locator('.end-turn').click();
+  await page.getByRole('button', { name: 'Carry on' }).click();
   await page.getByText('Replay and saved games').click();
   await page.getByLabel('Step through the playthrough').fill('1');
   await expect(page.getByText('You are looking back at decision 1')).toBeVisible();

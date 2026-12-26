@@ -58,3 +58,12 @@ Feature: Laws ask, people decide
     And the player enacts "exile"
     And 12 quarters pass
     Then an "exiled" fact was recorded along the way
+
+  Scenario: A taboo holds a small tribe where everyone knows everyone
+    Given a tribe with seed 42 ruled by the eldest
+    Then a taboo would hold back 90% of the violence of those who respect it
+
+  Scenario: A taboo weakens as the tribe outgrows it
+    Given a tribe with seed 42 ruled by the eldest
+    And the tribe has grown to 180 people
+    Then a taboo would hold back 30% of the violence of those who respect it

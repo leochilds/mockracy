@@ -41,6 +41,14 @@ export function violenceChance(s: GameState, p: Person): number {
   return (0.003 + a * a * a * 0.09) * (1 + p.hunger / 60) * Math.max(0.2, 1 + eff(s, 'violence')) * (1 - p.fear / 250);
 }
 
+/**
+ * How much of a respectful person's violence a taboo holds back. A taboo works through everyone
+ * knowing everyone; past about 60 people it thins out, and a large society needs more than custom.
+ */
+export function tabooHold(s: GameState): number {
+  return 0.9 * Math.min(1, 60 / Math.max(1, s.people.length));
+}
+
 /** Fights and theft. Returns violent incidents per adult, which children learn from. */
 export function conflict(ctx: Ctx): number {
   const { s, rng } = ctx;
@@ -49,7 +57,7 @@ export function conflict(ctx: Ctx): number {
   for (const p of adults(s)) {
     if (!s.people.includes(p) || years(p) > 60) continue;
     let chance = violenceChance(s, p);
-    if (taboo && obeys(ctx, p)) chance *= 0.1;
+    if (taboo && obeys(ctx, p)) chance *= 1 - tabooHold(s);
     if (!rng.chance(chance)) continue;
     const others = adults(s).filter((q) => q.id !== p.id);
     if (!others.length) break;
@@ -71,7 +79,7 @@ export function conflict(ctx: Ctx): number {
     if (p.hunger <= 35 || expressed(p, 'cooperation') >= 45 || s.food < 1 || !rng.chance(0.15)) continue;
     s.food -= 1;
     p.hunger = clamp(p.hunger - 15);
-    fact(ctx, { type: 'theft', who: [p.id], tone: 'bad', text: `${p.name} stole from the tribe's food.` });
+    fact(ctx, { type: 'theft', who: [p.id], tone: 'bad', impact: { food: -1 }, text: `${p.name} stole from the tribe's food.` });
     punish(ctx, p, 'theft');
   }
 
@@ -81,7 +89,7 @@ export function conflict(ctx: Ctx): number {
       const nerve = avg(party.map((p) => expressed(p, 'boldness'))) / 50;
       const loot = Math.round(party.length * 1.4 * nerve);
       s.food += loot;
-      fact(ctx, { type: 'raid_out', ref: 'raiding', amount: loot, tone: 'neutral', text: `A raiding party of ${party.length} brought back ${loot} food from the neighbours.` });
+      fact(ctx, { type: 'raid_out', ref: 'raiding', amount: loot, impact: { food: loot }, tone: 'neutral', text: `A raiding party of ${party.length} brought back ${loot} food from the neighbours.` });
       for (const p of party) if (rng.chance(0.02)) die(ctx, p, 'violence', `${p.name} was killed on a raid.`);
     }
   }

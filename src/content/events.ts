@@ -1,4 +1,5 @@
 import { arrivals, die } from '../sim/demography';
+import { leaderKilled, seizeByStrength } from '../sim/politics';
 import type { GameState, Person } from '../sim/types';
 import { adults, avg, clamp, eff, expressed, fact, has, householdOf, person, removePeople, round1, season, years, type Ctx } from '../sim/util';
 
@@ -473,7 +474,7 @@ export const EVENTS: EventDef[] = [
     weight: () => 0, // raised by plots, never drawn at random
     choices: [
       {
-        label: 'Face them before the tribe', detail: 'Under the strongest, this is a fight. Otherwise the tribe decides by who it stands behind.',
+        label: 'Face them before the tribe', detail: 'Under the strongest, this is a fight to the death, and the winner rules. Otherwise the tribe decides by who it stands behind.',
         apply(ctx, d) {
           const { s, rng } = ctx;
           const rival = person(s, d.who);
@@ -493,7 +494,11 @@ export const EVENTS: EventDef[] = [
             rival.fear = clamp(rival.fear + 30);
             return result(ctx, 'challenger', `${rival.name} was faced down in front of everyone and has gone quiet.`, 'good', [rival.id]);
           }
-          s.ending = { kind: 'coup', quarter: s.quarter, text: `${rival.name} took control of the tribe. Your government is over.` };
+          if (s.governance === 'strongest') {
+            result(ctx, 'challenger', `${rival.name} beat the leader in front of everyone.`, 'bad', [rival.id]);
+            return seizeByStrength(ctx, rival, `was killed by ${rival.name} in the fight for the tribe`);
+          }
+          s.ending = { kind: 'coup', quarter: s.quarter, text: `${rival.name} took control of the tribe and set aside the way it was ruled. Your government is over.` };
           result(ctx, 'challenger', `${rival.name} won. The tribe has a new master.`, 'bad', [rival.id]);
         },
       },
@@ -539,8 +544,8 @@ export const EVENTS: EventDef[] = [
       const killer = person(s, d.who);
       if (!killer) return;
       if (rng.chance(has(s, 'guards') ? 0.1 : 0.28)) {
-        s.ending = { kind: 'assassinated', quarter: s.quarter, text: `${killer.name} killed the leader in the night, and those who had been afraid stood aside. Your government is over.` };
-        return result(ctx, 'assassin', `${killer.name} killed the leader in the night.`, 'bad', [killer.id]);
+        result(ctx, 'assassin', `${killer.name} killed the leader in the night.`, 'bad', [killer.id]);
+        return leaderKilled(ctx, killer);
       }
       dread(s, 8);
       result(ctx, 'assassin', `${killer.name} tried to kill the leader in the night${has(s, 'guards') ? ' and was caught by the guards' : ' and failed'}. They did not survive the morning.`, 'bad', [killer.id]);

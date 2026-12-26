@@ -1,5 +1,6 @@
-import { TRAITS, expressed, obeyChance, person, violenceChance, years, type GameState } from '../sim';
-import { ROLE_LABEL, TRAIT_LABEL } from './text';
+import { obeyChance, person, violenceChance, years, type GameState } from '../sim';
+import { ROLE_LABEL } from './text';
+import { TraitRadar } from './TraitRadar';
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
@@ -30,28 +31,7 @@ export function PersonCard({ state, id, onClose }: { state: GameState; id: numbe
         </div>
         <button type="button" className="btn btn-quiet" onClick={onClose} aria-label="Close">Close</button>
       </header>
-      <div className="person-traits">
-        {TRAITS.map((t) => {
-          const nature = p.nature[t];
-          const shown = Math.round(expressed(p, t));
-          const d = Math.round(shown - nature);
-          return (
-            <div className="trait-row" key={t}>
-              <span className="trait-name">{TRAIT_LABEL[t]}</span>
-              <svg viewBox="0 0 200 16" className="trait-svg" role="img" aria-label={`${TRAIT_LABEL[t]}: behaves as ${shown}, born with ${nature}`}>
-                <line x1={0} x2={200} y1={15.5} y2={15.5} stroke="#c2c2c2" />
-                <path d={`M0 3 H${Math.max(4, shown * 2 - 4)} a4 4 0 0 1 4 4 v2 a4 4 0 0 1 -4 4 H0 Z`} fill="#257de0" />
-                <circle cx={nature * 2} cy={8} r={4.5} fill="#f47230" stroke="#fff" strokeWidth={2} />
-              </svg>
-              <span className="trait-value">
-                {shown}
-                <small>{d === 0 ? '' : ` ${d > 0 ? '+' : '\u2212'}${Math.abs(d)}`}</small>
-              </span>
-            </div>
-          );
-        })}
-        <p className="muted small">Bar: how they behave. Dot: what they were born with.</p>
-      </div>
+      <TraitRadar person={p} />
       <dl className="facts-grid">
         <div><dt>Approves of you</dt><dd>{p.approval}</dd></div>
         <div><dt>Fears you</dt><dd>{p.fear}</dd></div>

@@ -5,7 +5,7 @@ export { replay, finalState, exportPlaythrough, importPlaythrough } from './repl
 export * from './util';
 export { enactBlocker, repealBlocker, policyCost, repealCost } from './policies';
 export { authorityIncome, authorityCap, upkeep, avgApproval, avgFear, approvalTarget, policyFeeling, fearTarget } from './politics';
-export { obeyChance, compliance, violenceChance } from './behaviour';
+export { obeyChance, compliance, violenceChance, tabooHold } from './behaviour';
 export { conspirators } from './events';
 export { ERA_POPULATION } from './endings';
 export { policyNurtureTargets } from './traits';

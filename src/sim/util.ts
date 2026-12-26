@@ -1,6 +1,6 @@
 import { POLICY_BY_ID } from '../content/policies';
 import type { Rng } from './rng';
-import { SEASONS, TRAITS, type Fact, type GameState, type Person, type Season, type TraitName, type Traits } from './types';
+import { IMPACT_KEYS, SEASONS, TRAITS, type Fact, type Impact, type ImpactKey, type GameState, type Person, type Season, type TraitName, type Traits } from './types';
 
 /** Everything a rule needs while a step is being worked out. `s` is a private copy. */
 export interface Ctx {
@@ -51,8 +51,58 @@ export function person(s: GameState, id: number | null): Person | undefined {
   return id == null ? undefined : s.people.find((p) => p.id === id);
 }
 
+/** Facts about people coming and going always change the head count; say so unless the rule already has. */
+function defaultImpact(f: Fact): Impact | undefined {
+  const n = f.who?.length ?? 0;
+  if (f.type === 'birth') return { people: 1 };
+  if (f.type === 'death') return { people: -1 };
+  if (f.type === 'joined') return { people: n };
+  if (f.type === 'left' || f.type === 'exiled') return { people: -n };
+  return undefined;
+}
+
 export function fact(ctx: Ctx, f: Fact): void {
-  ctx.facts.push(f);
+  const impact = f.impact ?? defaultImpact(f);
+  ctx.facts.push(impact ? { ...f, impact } : f);
+}
+
+/** The measures an impact is counted in. Approval and fear are averages over adults. */
+export function gauge(s: GameState): Record<ImpactKey, number> {
+  const grown = adults(s);
+  return {
+    people: s.people.length,
+    food: s.food,
+    materials: s.materials,
+    herd: s.herd,
+    authority: s.authority,
+    approval: avg(grown.map((p) => p.approval)),
+    fear: avg(grown.map((p) => p.fear)),
+  };
+}
+
+export function impactBetween(before: Record<ImpactKey, number>, after: Record<ImpactKey, number>): Impact | undefined {
+  const out: Impact = {};
+  for (const k of IMPACT_KEYS) {
+    const d = k === 'authority' ? round1(after[k] - before[k]) : Math.round(after[k] - before[k]);
+    if (d !== 0) out[k] = d;
+  }
+  return Object.keys(out).length ? out : undefined;
+}
+
+/**
+ * Run a rule and record what it changed on the fact that explains it: the last fact of one of
+ * the given types that the rule pushed. If the rule pushed no such fact, nothing is recorded.
+ */
+export function measured(ctx: Ctx, types: string[], run: () => void): void {
+  const before = gauge(ctx.s);
+  const from = ctx.facts.length;
+  run();
+  for (let i = ctx.facts.length - 1; i >= from; i--) {
+    if (!types.includes(ctx.facts[i].type)) continue;
+    const impact = impactBetween(before, gauge(ctx.s));
+    if (impact) ctx.facts[i] = { ...ctx.facts[i], impact };
+    return;
+  }
 }
 
 /** Remove people from the tribe and tidy up partner links. */

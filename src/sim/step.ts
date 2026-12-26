@@ -7,7 +7,7 @@ import { runQuarter } from './quarter';
 import { openRng } from './rng';
 import { summarise } from './setup';
 import type { Action, GameState } from './types';
-import { fact, type Ctx } from './util';
+import { fact, measured, type Ctx } from './util';
 
 /**
  * The only way the game moves forward: a pure function from a state and a player
@@ -52,7 +52,7 @@ function apply(ctx: Ctx, action: Action): void {
     case 'EnactPolicy':
     case 'RepealPolicy': {
       if (s.phase !== 'playing') return reject(ctx, 'Policies cannot be changed right now.');
-      return action.type === 'EnactPolicy' ? enact(ctx, action.id) : repeal(ctx, action.id);
+      return measured(ctx, ['policy_enacted', 'policy_repealed'], () => (action.type === 'EnactPolicy' ? enact(ctx, action.id) : repeal(ctx, action.id)));
     }
     case 'ResolveEvent': {
       resolveEvent(ctx, action.choice);

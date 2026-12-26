@@ -6,7 +6,7 @@ import { checkEndings } from './endings';
 import { drawEvent } from './events';
 import { summarise } from './setup';
 import { driftNurture } from './traits';
-import { type Ctx } from './util';
+import { measured, type Ctx } from './util';
 
 /** Everything that happens when the player ends a quarter, in order. */
 export function runQuarter(ctx: Ctx): void {
@@ -21,7 +21,7 @@ export function runQuarter(ctx: Ctx): void {
   migration(ctx);
   driftNurture(s, { violenceRate });
   updateOpinion(ctx, violenceRate);
-  succession(ctx);
+  measured(ctx, ['succession'], () => succession(ctx));
   collectAuthority(ctx);
   agePeople(ctx);
   s.quarter += 1;

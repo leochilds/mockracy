@@ -48,6 +48,20 @@ describe('long runs', () => {
     expect(endings.has('era_complete')).toBe(true);
     expect(endings.has('coup') || endings.has('deposed')).toBe(true);
   });
+
+  it('under the strongest, leaders are overthrown without the government ending', () => {
+    let handovers = 0;
+    for (let seed = 1; seed <= 6; seed++) {
+      const { state, actions } = play(seed, 'strongest', 'tyrant', 160);
+      expect(['coup', 'assassinated']).not.toContain(state.ending?.kind);
+      let s = newGame(seed);
+      for (const a of actions) {
+        s = step(s, a);
+        handovers += s.facts.filter((f) => f.type === 'succession' && f.ref === 'strength').length;
+      }
+    }
+    expect(handovers).toBeGreaterThan(0);
+  });
 });
 
 describe('nurture against a control tribe', () => {

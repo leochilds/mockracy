@@ -40,7 +40,7 @@ export interface Person {
   outsider: boolean;
 }
 
-export type EndingKind = 'deposed' | 'voted_out' | 'coup' | 'assassinated' | 'overrun' | 'dissolved' | 'era_complete';
+export type EndingKind = 'deposed' | 'voted_out' | 'coup' | 'uprising' | 'assassinated' | 'overrun' | 'dissolved' | 'era_complete';
 
 export interface Ending {
   kind: EndingKind;
@@ -91,7 +91,6 @@ export interface GameState {
   temperament: Traits;
   /** Average expressed traits at the start, for the "then and now" comparison. */
   baseline: Traits;
-  surplusStreak: number;
   lowApprovalStreak: number;
   lastVoteQuarter: number;
   /** Share of people fed last quarter, 0 to 1. */
@@ -121,7 +120,13 @@ export interface Fact {
   ref?: string;
   amount?: number;
   tone?: 'good' | 'bad' | 'neutral';
+  /** What this changed for the tribe as a whole. Only the measures that moved are present. */
+  impact?: Impact;
 }
+
+export const IMPACT_KEYS = ['people', 'food', 'materials', 'herd', 'authority', 'approval', 'fear'] as const;
+export type ImpactKey = (typeof IMPACT_KEYS)[number];
+export type Impact = Partial<Record<ImpactKey, number>>;
 
 export interface Playthrough {
   game: 'mockracy';

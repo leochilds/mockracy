@@ -72,3 +72,9 @@ Then('less than {int}% of the food gathered was shared with the tribe', function
 Then('more than {int}% of the food gathered was shared with the tribe', function (this: GameWorld, n: number) {
   assert.ok(shared(this) > n, `${shared(this)}% shared`);
 });
+
+Given('the tribe has {int} food', function (this: GameWorld, n: number) {
+  this.edit((s) => {
+    s.food = n;
+  });
+});

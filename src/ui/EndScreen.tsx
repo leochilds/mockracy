@@ -9,10 +9,11 @@ const TITLES: Record<string, string> = {
   deposed: 'The tribe stopped following you',
   voted_out: 'The assembly voted you out',
   coup: 'You were overthrown',
+  uprising: 'The tribe rose against you',
   assassinated: 'The leader was killed',
   overrun: 'The tribe was overrun',
   dissolved: 'The tribe is no more',
-  era_complete: 'The tribe has become a village',
+  era_complete: 'The tribe has outgrown itself',
 };
 
 export function EndScreen({ state, game }: { state: GameState; game: GameApi }) {
