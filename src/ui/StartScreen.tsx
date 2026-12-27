@@ -6,7 +6,7 @@ import { randomSeed, type GameApi } from './store';
 import { describeTemperament } from './text';
 import { TribeField, LENSES, type Lens } from './TribeField';
 import { PersonCard } from './PersonCard';
-import { ReplayTools } from './ReplayBar';
+import { ReplayTools, SavedGames } from './ReplayBar';
 
 export function StartScreen({ game }: { game: GameApi }) {
   const { state } = game;
@@ -24,6 +24,13 @@ export function StartScreen({ game }: { game: GameApi }) {
           habits they will learn. You are about to become their government.
         </p>
       </header>
+
+      {game.saves.length > 0 && (
+        <section className="card">
+          <h2>Carry on with a saved tribe</h2>
+          <SavedGames game={game} />
+        </section>
+      )}
 
       <section className="card start-tribe">
         <div className="row-between">
