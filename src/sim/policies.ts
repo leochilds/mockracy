@@ -3,7 +3,7 @@ import { POLICY_BY_ID } from '../content/policies';
 import { policyFeeling } from './politics';
 import type { GameState, Person, PolicyDef } from './types';
 import { release } from './bondage';
-import { expressed, fact, members, round1, slaves, type Ctx } from './util';
+import { eff, expressed, fact, members, round1, slaves, type Ctx } from './util';
 
 export interface Consent {
   /** Adults who want the change, who oppose it, and all adults. */
@@ -60,14 +60,17 @@ export function baseCost(s: GameState, def: PolicyDef): number {
   return Math.ceil(def.cost * discount);
 }
 
+/** How the tribe as a whole takes to change of any kind: open minds make it cheaper, a tribe set in its ways dearer. */
+export const appetiteForChange = (s: GameState) => Math.max(0.5, 1 + eff(s, 'reform'));
+
 /** What a policy costs this government to enact: less if the tribe wants it, more if it does not. */
 export function policyCost(s: GameState, def: PolicyDef): number {
-  return Math.max(1, Math.round(baseCost(s, def) * consent(s, def.id, 'enact').multiplier));
+  return Math.max(1, Math.round(baseCost(s, def) * consent(s, def.id, 'enact').multiplier * appetiteForChange(s)));
 }
 
 /** Abandoning a policy is cheaper than enacting one, and also depends on who wants it gone. */
 export function repealCost(s: GameState, def: PolicyDef): number {
-  return Math.max(1, Math.round((baseCost(s, def) / 3) * consent(s, def.id, 'repeal').multiplier));
+  return Math.max(1, Math.round((baseCost(s, def) / 3) * consent(s, def.id, 'repeal').multiplier * appetiteForChange(s)));
 }
 
 function requirementsMet(def: PolicyDef, active: string[], population: number | null): string | null {

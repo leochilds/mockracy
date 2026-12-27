@@ -48,6 +48,26 @@ if (process.argv[1]?.endsWith('balance.ts')) {
     const owned = all.map((g) => g.state.people.filter((p) => p.status === 'slave').length);
     console.log(`  slaves at the end: median ${q(owned, 0.5)}, most ${Math.max(...owned)}; enmity at the end: median ${q(all.map((g) => g.state.enmity), 0.5)}`);
     console.log(`  median population at season 20/40/80/120: ${at(20)} / ${at(40)} / ${at(80)} / ${at(120)}`);
+    // Strengths and dangers: how many games each appeared in, and for what share of those games it held.
+    const special: Record<string, { games: number; share: number }> = {};
+    for (const g of all) {
+      const held: Record<string, number> = {};
+      const since: Record<string, number> = {};
+      for (const { quarter, fact: f } of g.log) {
+        if (f.type === 'combination_formed') since[f.ref!] = quarter;
+        if (f.type === 'combination_broken' && since[f.ref!] != null) {
+          held[f.ref!] = (held[f.ref!] ?? 0) + quarter - since[f.ref!];
+          delete since[f.ref!];
+        }
+      }
+      for (const [id, from] of Object.entries(since)) held[id] = (held[id] ?? 0) + g.state.quarter - from;
+      for (const [id, n] of Object.entries(held)) {
+        special[id] ??= { games: 0, share: 0 };
+        special[id].games++;
+        special[id].share += n / Math.max(1, g.state.quarter);
+      }
+    }
+    console.log(`  strengths and dangers (games seen in, share of those games held): ${Object.entries(special).sort((a, b) => b[1].games - a[1].games).map(([k, v]) => `${k} ${v.games}/${games} ${Math.round((v.share / v.games) * 100)}%`).join(', ') || 'none'}`);
     console.log(`  per game: ${Object.entries(totals).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ')}`);
   }
 }

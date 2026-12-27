@@ -1,3 +1,4 @@
+import { COMBINATION_BY_ID } from '../content/combinations';
 import { defenceStrength, raidStrength } from '../content/events';
 import { flightChance, restless } from './bondage';
 import { GOVERNANCE } from '../content/governance';
@@ -5,7 +6,7 @@ import { POLICY_BY_ID } from '../content/policies';
 import { obeyChance, tabooHold, violenceChance } from './behaviour';
 import { conspirators } from './events';
 import { policyFeeling } from './politics';
-import { TRAITS, type GameState, type TraitName } from './types';
+import { TRAITS, type CombinationDef, type GameState, type TraitName } from './types';
 import { adults, avg, clamp, eff, has, isAdult, members, slaves } from './util';
 
 /**
@@ -40,7 +41,7 @@ const level = (v: number) => Math.round(clamp(v));
 /** The chance a person attacks someone this quarter, allowing for a taboo they are likely to respect. */
 function attackChance(s: GameState, p: GameState['people'][number]): number {
   const base = violenceChance(s, p);
-  return has(s, 'violence_taboo') ? base * (1 - obeyChance(p) * tabooHold(s)) : base;
+  return has(s, 'violence_taboo') ? base * (1 - obeyChance(p, s) * tabooHold(s)) : base;
 }
 
 export function situations(s: GameState): Situation[] {
@@ -49,7 +50,7 @@ export function situations(s: GameState): Situation[] {
 
   const hungry = s.people.filter((p) => p.hunger > 30);
   const violent = grown.filter((p) => attackChance(s, p) > 0.04);
-  const defiant = grown.filter((p) => obeyChance(p) < 0.5);
+  const defiant = grown.filter((p) => obeyChance(p, s) < 0.5);
   const plotters = conspirators(s);
   const unhappy = members(s).filter((p) => p.approval < 35);
   const owned = slaves(s);
@@ -211,7 +212,22 @@ export const PEOPLE_LINKS: SocietyLink[] = [
   knock('game', 'hunger', 2, 'Hunters bring back less when game is scarce.'),
 ];
 
-/** Every link in the society as it stands: policies in force, then the fixed links between people and situations. */
+/** What makes a strength or danger, and what it pushes on. Its node is `combination:<id>`. */
+export function combinationLinks(def: CombinationDef): SocietyLink[] {
+  const node = `combination:${def.id}`;
+  const made: SocietyLink[] = def.parts
+    .filter((p) => !p.node.startsWith('measure:'))
+    .map((p) => ({
+      from: p.node, to: node, sign: p.min != null ? 1 : -1, weight: 2,
+      why: p.node.startsWith('policy:') ? `${def.name} needs it in force.` : `${def.name} needs it at ${p.min != null ? `${p.min} or more` : `${p.max} or less`}.`,
+    }));
+  return [...made, ...def.feeds.map((f) => ({ from: node, ...f }))];
+}
+
+/**
+ * Every link in the society as it stands: policies in force, the fixed links between people and
+ * situations, and the strengths and dangers that hold.
+ */
 export function societyLinks(s: GameState): SocietyLink[] {
-  return [...s.policies.flatMap((id) => policyLinks(s, id)), ...PEOPLE_LINKS];
+  return [...s.policies.flatMap((id) => policyLinks(s, id)), ...PEOPLE_LINKS, ...s.combinations.flatMap((id) => combinationLinks(COMBINATION_BY_ID[id]))];
 }

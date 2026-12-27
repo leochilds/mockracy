@@ -1,4 +1,4 @@
-import type { Person, Role, Season } from './types';
+import type { GameState, Person, Role, Season } from './types';
 import { ELDER_AGE, avg, clamp, eff, expressed, fact, has, measured, householdOf, isAdult, isSlave, round1, season, years, type Ctx } from './util';
 import { obeys } from './behaviour';
 
@@ -41,7 +41,7 @@ export function assignRoles(ctx: Ctx): void {
   const options: { role: Role; weight: (p: Person) => number }[] = [
     { role: 'forage', weight: () => 3 },
     { role: 'hunt', weight: (p) => (isSlave(p) ? 0 : 2 * (s.game / 60) * (0.5 + expressed(p, 'boldness') / 100)) },
-    { role: 'craft', weight: (p) => (has(s, 'roaming') ? 0.5 : 1) * (0.5 + expressed(p, 'curiosity') / 100) },
+    { role: 'craft', weight: (p) => (has(s, 'roaming') ? 0.5 : 1) * (0.5 + expressed(p, 'curiosity') / 100) * Math.max(0.2, 1 + eff(s, 'craftPull')) },
   ];
   if (has(s, 'fishing')) options.push({ role: 'fish', weight: () => 1.5 });
   if (has(s, 'crops')) options.push({ role: 'farm', weight: (p) => (has(s, 'permanent_settlement') ? 4.5 : 3) * (0.5 + expressed(p, 'industry') / 100) });
@@ -80,7 +80,7 @@ export function produce(ctx: Ctx): Harvest {
         fact(ctx, { type: 'injury', who: [p.id], ref: 'hunting', text: `${p.name} was hurt while hunting.`, tone: 'bad' });
       }
     }
-    s.game -= hunters.length * 0.9 * (s.game / 70);
+    s.game -= hunters.length * 0.9 * (s.game / 70) * (1 + eff(s, 'gameToll'));
   }
   s.game = round1(clamp(s.game + (100 - s.game) * 0.06 + (has(s, 'roaming') ? 2.5 : 1.5)));
 
@@ -99,18 +99,25 @@ export function produce(ctx: Ctx): Harvest {
     s.herd = Math.round((s.herd + s.herd * 0.07 * tended + 0.5) * 10) / 10;
   }
 
-  const crafted = by('craft').reduce((a, p) => a + 1.2 * effort(p), 0) + s.people.length * 0.03 + (has(s, 'trade') ? 3 : 0);
+  const crafted = by('craft').reduce((a, p) => a + 1.2 * effort(p), 0) * (1 + eff(s, 'craft')) + s.people.length * 0.03 + (has(s, 'trade') ? 3 : 0);
   s.materials = round1(s.materials + crafted);
+
+  // Where people leave the work to others, members bring in less. Slaves are not given the choice.
+  const slack = eff(s, 'slack');
+  if (slack) for (const p of s.people) if (!isSlave(p) && produced.has(p.id)) produced.set(p.id, produced.get(p.id)! * (1 - slack));
 
   let total = 0;
   for (const v of produced.values()) total += v;
   return { produced, total };
 }
 
+/** The share of what they have that a person is inclined to give away. */
+export const generosity = (s: GameState, p: Person) => 0.15 + 0.6 * (expressed(p, 'cooperation') / 100) + eff(s, 'generosity');
+
 /** How much of their food a person hands to the tribe. The law asks; the person decides. */
 export function shareFraction(ctx: Ctx, p: Person, defiers: number[]): number {
   const { s } = ctx;
-  const inclination = 0.15 + 0.6 * (expressed(p, 'cooperation') / 100);
+  const inclination = generosity(s, p);
   const law = ['communal_pot', 'hunters_share', 'family_stores'].find((id) => has(s, id));
   if (!law) return inclination;
   const required = eff(s, 'share');
@@ -171,8 +178,8 @@ export function distribute(ctx: Ctx, harvest: Harvest): void {
     }
     // What a household cannot eat, it gives away only as far as it is inclined to.
     if (id !== -1) {
-      const generosity = avg(home.members.filter(isAdult).map((p) => 0.15 + 0.6 * (expressed(p, 'cooperation') / 100)));
-      pool += (home.store - eaten) * generosity;
+      const giving = avg(home.members.filter(isAdult).map((p) => generosity(s, p)));
+      pool += (home.store - eaten) * giving;
     }
   }
   // The tribe's food makes up what households lack. Where slaves eat last, members are filled first.

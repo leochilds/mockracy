@@ -24,6 +24,11 @@ people changes how it behaves through nature (inherited traits) and nurture (pol
   left out of the tribe's fighting strength. Rules for all three are in `src/sim/bondage.ts`.
 - **Enemies.** `state.enmity` is how much the neighbours want to hurt the tribe. Raids read it; raiding,
   paying raiders off, beating them and trading move it.
+- **Combinations.** A strength or danger (`src/content/combinations.ts`) exists only while all its parts hold.
+  `state.combinations` lists those that do; it is refreshed at the end of every action, with a 5-point hold so
+  they do not flicker. Their `effects` are summed by `eff` along with policies', and their `nurture` shapes
+  children. Give each new one a scenario in `features/combinations.feature`, and check how often it appears
+  with `npm run balance`.
 - **Content is data.** Policies, governance forms and events live in `src/content`.
 - Each turn is one quarter. Ages are stored in quarters.
 

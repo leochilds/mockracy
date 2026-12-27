@@ -1,5 +1,5 @@
 import { enslave, keepsSlaves } from './bondage';
-import { captives, die } from './demography';
+import { captives, die, related } from './demography';
 import type { GameState, Person } from './types';
 import { adults, avg, clamp, eff, expressed, fact, has, isSlave, removePeople, season, years, type Ctx } from './util';
 
@@ -8,17 +8,22 @@ import { adults, avg, clamp, eff, expressed, fact, has, isSlave, removePeople, s
  * then fear, then approval of the government. Hunger wears obedience down.
  * What someone thinks of the government is only one part of how they act.
  */
-export function obeyChance(p: Person): number {
-  const c = 0.05 + 0.75 * (expressed(p, 'conformity') / 100) + 0.3 * (p.fear / 100) + 0.15 * (p.approval / 100) - p.hunger / 200;
+export function obeyChance(p: Person, s?: GameState): number {
+  // In a desperate tribe fear buys nothing. Under a trusted government people obey a little more.
+  const fear = s && eff(s, 'fearless') ? 0 : p.fear;
+  const c = 0.05 + 0.75 * (expressed(p, 'conformity') / 100) + 0.3 * (fear / 100) + 0.15 * (p.approval / 100) - p.hunger / 200 + (s ? eff(s, 'obedience') : 0);
   return clamp(c, 0.05, 0.98);
 }
 
-export const obeys = (ctx: Ctx, p: Person) => ctx.rng.chance(obeyChance(p));
+export const obeys = (ctx: Ctx, p: Person) => ctx.rng.chance(obeyChance(p, ctx.s));
+
+/** The chance that an offender is caught. In a lawless tribe nobody wants to be the one who does it. */
+export const catchChance = (s: GameState) => clamp(eff(s, 'catchRate'), 0, 0.9) * Math.max(0, 1 - eff(s, 'catchLoss'));
 
 /** The share of adults who can be expected to follow the tribe's laws. */
 export function compliance(s: GameState): number {
   const grown = adults(s);
-  return grown.length ? avg(grown.map(obeyChance)) : 1;
+  return grown.length ? avg(grown.map((p) => obeyChance(p, s))) : 1;
 }
 
 /**
@@ -28,7 +33,7 @@ export function compliance(s: GameState): number {
  */
 function punish(ctx: Ctx, p: Person, offence: string, grave = false): boolean {
   const { s, rng } = ctx;
-  if (p.id === s.leaderId || !rng.chance(clamp(eff(s, 'catchRate'), 0, 0.9))) return false;
+  if (p.id === s.leaderId || !rng.chance(catchChance(s))) return false;
   p.fear = clamp(p.fear + 12);
   p.approval = clamp(p.approval - 6);
   p.offences += 1;
@@ -64,7 +69,7 @@ export function violenceChance(s: GameState, p: Person): number {
  * knowing everyone; past about 60 people it thins out, and a large society needs more than custom.
  */
 export function tabooHold(s: GameState): number {
-  return 0.9 * Math.min(1, 60 / Math.max(1, s.people.length));
+  return 0.9 * Math.min(1, (60 + eff(s, 'tabooReach')) / Math.max(1, s.people.length));
 }
 
 /** What one season's raiding adds to the neighbours' enmity. */
@@ -77,6 +82,27 @@ export const RAID_ENMITY = 5;
 export function coolEnmity(s: GameState): void {
   const rest = has(s, 'trade') ? 5 : 15;
   s.enmity = Math.round((s.enmity + (rest - s.enmity) * (has(s, 'trade') ? 0.12 : 0.06)) * 10) / 10;
+}
+
+/**
+ * In a tribe given to blood feuds, a killing is a debt. One of the dead person's kin may come for
+ * the killer. Returns true if the killer died of it.
+ */
+function avenge(ctx: Ctx, killer: Person, victim: Person): boolean {
+  const { s, rng } = ctx;
+  const chance = eff(s, 'revenge');
+  if (chance <= 0 || !rng.chance(chance)) return false;
+  const kin = adults(s).filter((q) => q.id !== killer.id && years(q) <= 60 && (q.partnerId === victim.id || victim.partnerId === q.id || related(q, victim)));
+  if (!kin.length) return false;
+  const avenger = rng.pick(kin);
+  if (rng.chance(0.35)) {
+    fact(ctx, { type: 'violence', who: [avenger.id, killer.id], ref: 'revenge', tone: 'bad', text: `${avenger.name} killed ${killer.name} to avenge ${victim.name}.` });
+    die(ctx, killer, 'violence', `${killer.name} was killed in a blood feud, aged ${years(killer)}.`);
+    return true;
+  }
+  killer.health = clamp(killer.health - 25);
+  fact(ctx, { type: 'violence', who: [avenger.id, killer.id], ref: 'revenge', tone: 'bad', text: `${avenger.name} attacked ${killer.name} to avenge ${victim.name}.` });
+  return false;
 }
 
 /** Fights and theft. Returns violent incidents per adult, which children learn from. */
@@ -99,6 +125,7 @@ export function conflict(ctx: Ctx): number {
       fact(ctx, { type: 'violence', who: [p.id, victim.id], ref: 'killing', tone: 'bad', text: `${p.name} killed ${victim.name} in a fight.` });
       die(ctx, victim, 'violence', `${victim.name} died of their wounds, aged ${years(victim)}.`);
       if (victim.id === s.leaderId) continue;
+      if (avenge(ctx, p, victim)) continue;
     } else {
       victim.health = clamp(victim.health - 25);
       victim.approval = clamp(victim.approval - 4);
@@ -119,7 +146,7 @@ export function conflict(ctx: Ctx): number {
     const party = s.people.filter((p) => p.role === 'hunt' || p.role === 'guard');
     if (party.length >= 3) {
       const nerve = avg(party.map((p) => expressed(p, 'boldness'))) / 50;
-      const loot = Math.round(party.length * 1.4 * nerve);
+      const loot = Math.round(party.length * 1.4 * nerve * (1 + eff(s, 'raidLoot')));
       s.food += loot;
       fact(ctx, { type: 'raid_out', ref: 'raiding', amount: loot, impact: { food: loot }, tone: 'neutral', text: `A raiding party of ${party.length} brought back ${loot} food from the neighbours.` });
       for (const p of party) if (rng.chance(0.01)) die(ctx, p, 'violence', `${p.name} was killed on a raid.`);

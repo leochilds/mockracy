@@ -1,4 +1,5 @@
 import { conflict, coolEnmity } from './behaviour';
+import { refreshCombinations } from './combinations';
 import { earnFreedom, flight, trials } from './bondage';
 import { agePeople, births, deaths, migration, pairUp, updateHealth } from './demography';
 import { assignRoles, distribute, produce } from './economy';
@@ -30,6 +31,8 @@ export function runQuarter(ctx: Ctx): void {
   collectAuthority(ctx);
   agePeople(ctx);
   s.quarter += 1;
+  // What the season has made of the tribe is settled before anything new arrives.
+  refreshCombinations(ctx);
   drawEvent(ctx);
   checkEndings(ctx, true);
   s.history.push(summarise(s));

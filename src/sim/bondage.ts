@@ -49,7 +49,9 @@ export function dependants(s: GameState, parents: Person[]): Person[] {
  * or simply starving. Fear is what holds slaves; a government that does not frighten cannot keep them.
  */
 export function restless(s: GameState): Person[] {
-  return slaves(s).filter((p) => isAdult(p) && years(p) < 55 && ((p.approval < 30 && p.fear < 55) || p.hunger > 45));
+  // In a desperate tribe fear holds nobody.
+  const fearless = eff(s, 'fearless') > 0;
+  return slaves(s).filter((p) => isAdult(p) && years(p) < 55 && ((p.approval < 30 && (fearless || p.fear < 55)) || p.hunger > 45));
 }
 
 /** The chance that a slave runs this quarter. */
@@ -57,7 +59,9 @@ export function flightChance(s: GameState, p: Person): number {
   if (p.approval >= 40) return 0;
   const watched = eff(s, 'guardShare') > 0 ? 0.5 : 1;
   const open = has(s, 'roaming') ? 1.4 : has(s, 'palisade') ? 0.6 : 1;
-  return 0.05 * Math.max(0, 1 - p.fear / 70) * (0.5 + expressed(p, 'boldness') / 100) * (1 + p.hunger / 50) * watched * open;
+  const fear = eff(s, 'fearless') ? 0 : p.fear;
+  // Slaves who can see how few hold them run sooner.
+  return 0.05 * Math.max(0, 1 - fear / 70) * (0.5 + expressed(p, 'boldness') / 100) * (1 + p.hunger / 50) * watched * open * (1 + eff(s, 'unrest'));
 }
 
 /** Slaves who are not afraid enough slip away, taking their children. */

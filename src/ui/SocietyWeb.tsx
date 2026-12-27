@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
+import { COMBINATION_BY_ID } from '../content/combinations';
 import { POLICY_BY_ID } from '../content/policies';
-import { TRAITS, adults, avg, avgApproval, avgFear, expressed, policyFeelings, situations, societyLinks, type GameState, type Situation, type SocietyLink, type TraitName } from '../sim';
+import { TRAITS, adults, avg, avgApproval, avgFear, combinationLinks, expressed, policyFeelings, situations, societyLinks, visibleCombinations, type CombinationReading, type GameState, type Situation, type SocietyLink, type TraitName } from '../sim';
 import { LENS_HUE, type Lens } from './colours';
 import { TRAIT_HELP, TRAIT_LABEL } from './text';
 
@@ -18,6 +19,10 @@ interface Node {
   value?: number;
   hue?: string;
   note?: string;
+  /** A strength or danger: its second line, and how it is drawn. */
+  tag?: string;
+  tone?: 'good' | 'bad';
+  near?: boolean;
   x: number;
   y: number;
   h: number;
@@ -28,6 +33,7 @@ export function nodeLabel(id: string, sits: Situation[]): string {
   if (kind === 'policy') return POLICY_BY_ID[key]?.name ?? key;
   if (kind === 'trait') return TRAIT_LABEL[key as TraitName];
   if (kind === 'feeling') return key === 'approval' ? 'Approval' : 'Fear';
+  if (kind === 'combination') return COMBINATION_BY_ID[key]?.name ?? key;
   return sits.find((s) => s.id === key)?.name ?? key;
 }
 
@@ -43,6 +49,15 @@ interface Props {
   onSelect(id: string | null): void;
 }
 
+/** The words that go with a strength or danger's colour, so colour is never the only signal. */
+export const combinationTag = (c: CombinationReading) =>
+  c.def.tone === 'good' ? (c.holds ? '\u25B2 Strength' : '\u25B2 Strength within reach') : c.holds ? '\u25BC Danger' : '\u25BC Danger close';
+
+/** Every link to draw: the society's own, and those of strengths and dangers that are close but do not hold yet. */
+export function pictureLinks(state: GameState): SocietyLink[] {
+  return [...societyLinks(state), ...visibleCombinations(state).filter((c) => c.near).flatMap((c) => combinationLinks(c.def))];
+}
+
 /**
  * The society at a glance. Policy mostly reaches situations through people, so the picture reads
  * left to right: the ways of the tribe, what its people are like, and the situations it is in.
@@ -50,7 +65,7 @@ interface Props {
 export function SocietyWeb({ state, selected, onSelect }: Props) {
   const [hover, setHover] = useState<string | null>(null);
   const sits = useMemo(() => situations(state), [state]);
-  const links = useMemo(() => societyLinks(state), [state]);
+  const links = useMemo(() => pictureLinks(state), [state]);
 
   const { nodes, height } = useMemo(() => {
     const grown = adults(state);
@@ -61,8 +76,11 @@ export function SocietyWeb({ state, selected, onSelect }: Props) {
       { id: 'feeling:fear', label: 'Fear', value: avgFear(state), hue: LENS_HUE.fear },
     ];
     const situationNodes = sits.map((s) => ({ id: `situation:${s.id}`, label: s.name, value: s.level, note: s.people.length ? `${s.people.length}` : undefined }));
-    const height = Math.max(policies.length * 30 - 4, 9 * 46 - 8);
-    const all = [...column(policies, COL_X[0], height, 26), ...column(people, COL_X[1], height, 38), ...column(situationNodes, COL_X[2], height, 38)];
+    // Strengths and dangers head the situations: they are situations too, of a special kind.
+    const special = visibleCombinations(state).map((c) => ({ id: `combination:${c.def.id}`, label: c.def.name, tag: combinationTag(c), tone: c.def.tone, near: c.near }));
+    const third = [...special, ...situationNodes];
+    const height = Math.max(policies.length * 30 - 4, 9 * 46 - 8, third.length * 42 - 4);
+    const all = [...column(policies, COL_X[0], height, 26), ...column(people, COL_X[1], height, 38), ...column(third, COL_X[2], height, 38)];
     return { nodes: new Map(all.map((n) => [n.id, n])), height };
   }, [state, sits]);
 
@@ -83,8 +101,9 @@ export function SocietyWeb({ state, selected, onSelect }: Props) {
       const out = Math.min(ARC_ROOM - 4, 12 + Math.abs(by - ay) / 12);
       return `M${x} ${ay} C${x + out} ${ay} ${x + out} ${by} ${x} ${by}`;
     }
-    const x1 = a.x + NODE_W;
-    const x2 = b.x;
+    // A strength or danger pushing back on what people are like runs right to left.
+    const x1 = a.x < b.x ? a.x + NODE_W : a.x;
+    const x2 = a.x < b.x ? b.x : b.x + NODE_W;
     const mid = (x1 + x2) / 2;
     return `M${x1} ${ay} C${mid} ${ay} ${mid} ${by} ${x2} ${by}`;
   };
@@ -95,7 +114,9 @@ export function SocietyWeb({ state, selected, onSelect }: Props) {
       <div className="chart-legend">
         <span><span className="key key-line" style={{ borderColor: RAISES, borderTopStyle: 'solid' }} /> Raises</span>
         <span><span className="key key-line" style={{ borderColor: LOWERS }} /> Lowers</span>
-        <span className="muted">Thicker lines are stronger. Point at anything to trace its links; select it to see who is involved.</span>
+        <span><span className="key key-box web-key-good" /> Strength</span>
+        <span><span className="key key-box web-key-bad" /> Danger</span>
+        <span className="muted">Strengths and dangers exist only while everything that makes them holds; a dashed outline means one is close. Thicker lines are stronger. Point at anything to trace its links; select it to see who is involved.</span>
       </div>
       <div className="web-scroll">
         <svg viewBox={`-2 -26 ${W + ARC_ROOM} ${height + 30}`} role="group" aria-label="How policies, people and situations are linked">
@@ -126,13 +147,13 @@ export function SocietyWeb({ state, selected, onSelect }: Props) {
             return (
               <g
                 key={n.id}
-                className={`web-node web-${kind}${n.id === selected ? ' web-selected' : ''}`}
+                className={`web-node web-${kind}${n.tone ? ` web-${n.tone}` : ''}${n.near ? ' web-near' : ''}${n.id === selected ? ' web-selected' : ''}`}
                 transform={`translate(${n.x} ${n.y})`}
                 opacity={dim ? 0.3 : 1}
                 tabIndex={0}
                 role="button"
                 aria-pressed={n.id === selected}
-                aria-label={`${n.label}${n.value != null ? `, ${Math.round(n.value)} of 100` : ''}`}
+                aria-label={`${n.label}${n.value != null ? `, ${Math.round(n.value)} of 100` : ''}${n.tag ? `, ${n.tag.slice(2)}` : ''}`}
                 onMouseEnter={() => setHover(n.id)}
                 onMouseLeave={() => setHover(null)}
                 onFocus={() => setHover(n.id)}
@@ -148,6 +169,7 @@ export function SocietyWeb({ state, selected, onSelect }: Props) {
                 <rect width={NODE_W} height={n.h} rx={kind === 'policy' ? 13 : 8} />
                 {n.hue && <circle cx={13} cy={13} r={5} fill={n.hue} />}
                 <text x={n.hue ? 24 : 12} y={kind === 'policy' ? 17.5 : 17} className="web-label">{n.label}</text>
+                {n.tag && <text x={12} y={31} className="web-tag">{n.tag}</text>}
                 {n.value != null && (
                   <>
                     <text x={NODE_W - 10} y={17} textAnchor="end" className="web-value">{Math.round(n.value)}</text>
@@ -190,8 +212,9 @@ function LinkList({ title, links, side, sits, onSelect }: { title: string; links
 /** What the selected part of the picture is, what pushes on it, and what it pushes on. */
 export function SocietyDetail({ state, selected, onSelect }: { state: GameState; selected: string; onSelect(id: string | null): void }) {
   const sits = situations(state);
-  const links = societyLinks(state);
+  const links = pictureLinks(state);
   const [kind, key] = selected.split(':');
+  const special = kind === 'combination' ? visibleCombinations(state).find((c) => c.def.id === key) : undefined;
   const incoming = links.filter((l) => l.to === selected);
   const outgoing = links.filter((l) => l.from === selected);
   let text = '';
@@ -206,6 +229,8 @@ export function SocietyDetail({ state, selected, onSelect }: { state: GameState;
   } else if (kind === 'feeling') {
     text = key === 'approval' ? 'What adults think of your government. It is not the same as how they behave.' : 'How afraid adults are of your government. Frightened people obey, and do not challenge openly.';
     showing = 'The tribe below is shaded by it.';
+  } else if (kind === 'combination') {
+    text = special ? `${special.def.text} ${special.holds ? special.def.does : `If it comes about: ${special.def.does}`}` : '';
   } else {
     const f = policyFeelings(state, key);
     text = `${POLICY_BY_ID[key]?.description ?? ''} ${f.like} adults like it and ${f.dislike} dislike it.`;
@@ -214,14 +239,30 @@ export function SocietyDetail({ state, selected, onSelect }: { state: GameState;
   return (
     <div className="web-detail" aria-live="polite">
       <div className="row-between">
-        <h3>{nodeLabel(selected, sits)}</h3>
+        <h3>
+          {nodeLabel(selected, sits)}
+          {special && <span className={`tone-tag tone-${special.def.tone}`}>{combinationTag(special).slice(2)}</span>}
+        </h3>
         <button type="button" className="btn btn-quiet" onClick={() => onSelect(null)}>Close</button>
       </div>
       <p>
         {text} <span className="muted">{showing}</span>
       </p>
+      {special && (
+        <div>
+          <h4>{special.holds ? 'It lasts while all of this is true' : 'It comes about when all of this is true'}</h4>
+          <ul className="parts">
+            {special.parts.map((p) => (
+              <li key={p.part.node} className={p.met ? 'part-met' : 'part-unmet'}>
+                <span aria-hidden="true">{p.met ? '\u2713' : '\u2022'}</span> {p.text}.{p.met ? '' : ' Not yet.'}
+              </li>
+            ))}
+          </ul>
+          {special.holds && <p className="muted small">Once formed, it survives a slip of up to 5 points.</p>}
+        </div>
+      )}
       <div className="web-detail-cols">
-        <LinkList title="What pushes on it" links={incoming} side="from" sits={sits} onSelect={onSelect} />
+        <LinkList title={special ? 'What it is made of' : 'What pushes on it'} links={incoming} side="from" sits={sits} onSelect={onSelect} />
         <LinkList title="What it pushes on" links={outgoing} side="to" sits={sits} onSelect={onSelect} />
       </div>
       {kind === 'situation' && incoming.length > 0 && <p className="muted small">"{how(incoming[0]) === 'raises' ? 'Raises' : 'Lowers'}" describes the direction of the push, not how hard it is pushing right now: that depends on the people.</p>}

@@ -76,6 +76,7 @@ export function newGame(seed: number): GameState {
     people, nextId,
     food: Math.round(people.length * 1.2), materials: 10, herd: 0, game: 70, enmity: 15, authority: 6,
     policies: POLICIES.filter((p) => p.initial).map((p) => p.id),
+    combinations: [],
     pendingEvent: null,
     temperament, baseline: zeroTraits(),
     lowApprovalStreak: 0, lastVoteQuarter: 0,
