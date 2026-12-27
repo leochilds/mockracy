@@ -185,3 +185,77 @@ test('Given a tribe with strengths and dangers, when I look at the picture of so
   await loadWalkthrough(page, 'elder', 40);
   await shot(page, '13-many');
 });
+
+test('Given a tribe I have governed, when I start a new game, then the first tribe is kept and I can carry on with it', async ({ page }) => {
+  await page.getByRole('article').filter({ hasText: 'The eldest rules' }).getByRole('button', { name: 'Govern this way' }).click();
+  await page.getByRole('button', { name: 'End spring' }).click();
+  await page.getByRole('button', { name: 'Carry on' }).click();
+  await page.getByRole('button', { name: 'New game' }).click();
+  await page.getByRole('button', { name: 'Start a new tribe' }).click();
+  const saved = page.getByRole('list', { name: 'Saved games' });
+  await expect(saved.getByRole('listitem')).toHaveCount(1);
+  await expect(saved).toContainText('Tribe 42');
+  await expect(saved).toContainText('The eldest rules');
+  await shot(page, '14-saved-games-start');
+  // Govern a second tribe: both are now kept.
+  await page.getByLabel('Tribe number').fill('7');
+  await page.getByRole('button', { name: 'Meet this tribe' }).click();
+  await page.getByRole('article').filter({ hasText: 'A natural leader' }).getByRole('button', { name: 'Govern this way' }).click();
+  await page.getByText('Replay and saved games').click();
+  await expect(saved.getByRole('listitem')).toHaveCount(2);
+  await expect(saved.getByRole('listitem').filter({ hasText: 'Tribe 7' })).toContainText('Playing now');
+  await shot(page, '15-saved-games');
+  await saved.getByRole('listitem').filter({ hasText: 'Tribe 42' }).getByRole('button', { name: 'Carry on' }).click();
+  await expect(page.getByRole('button', { name: 'End summer' })).toBeVisible();
+  await expect(page.locator('.brand')).toContainText('The eldest rules');
+  // A refresh comes back to the tribe being played, not the other one.
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'End summer' })).toBeVisible();
+  await expect(page.locator('.brand')).toContainText('The eldest rules');
+});
+
+test('Given saved games, when I delete one and confirm, then it is gone and the others stay', async ({ page }) => {
+  await page.getByRole('article').filter({ hasText: 'The eldest rules' }).getByRole('button', { name: 'Govern this way' }).click();
+  await page.getByRole('button', { name: 'New game' }).click();
+  await page.getByRole('button', { name: 'Start a new tribe' }).click();
+  await page.getByLabel('Tribe number').fill('7');
+  await page.getByRole('button', { name: 'Meet this tribe' }).click();
+  await page.getByRole('article').filter({ hasText: 'A natural leader' }).getByRole('button', { name: 'Govern this way' }).click();
+  await page.getByText('Replay and saved games').click();
+  const saved = page.getByRole('list', { name: 'Saved games' });
+  const first = saved.getByRole('listitem').filter({ hasText: 'Tribe 42' });
+  await first.getByRole('button', { name: /^Delete/ }).click();
+  await first.getByRole('button', { name: 'Keep' }).click();
+  await expect(saved.getByRole('listitem')).toHaveCount(2);
+  await first.getByRole('button', { name: /^Delete/ }).click();
+  await first.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect(saved.getByRole('listitem')).toHaveCount(1);
+  await expect(saved).toContainText('Tribe 7');
+  await page.reload();
+  await expect(page.locator('.brand')).toContainText('A natural leader');
+});
+
+test('Given a game saved under older rules, when I come back to it, then it is exactly as I left it and I am told the rules changed', async ({ page }) => {
+  await page.getByRole('article').filter({ hasText: 'The eldest rules' }).getByRole('button', { name: 'Govern this way' }).click();
+  await page.getByRole('button', { name: 'End spring' }).click();
+  await page.getByRole('button', { name: 'Carry on' }).click();
+  // Make the stored game differ from what replaying its decisions gives, as a change of rules would.
+  await page.evaluate(() => {
+    const id = localStorage.getItem('mockracy.current')!;
+    const save = JSON.parse(localStorage.getItem(`mockracy.save.${id}`)!);
+    save.state.food = 4321;
+    localStorage.setItem(`mockracy.save.${id}`, JSON.stringify(save));
+  });
+  await page.reload();
+  await expect(page.locator('.stat').filter({ hasText: 'Food stored' }).locator('.stat-value')).toHaveText('4321');
+  await expect(page.getByRole('status').filter({ hasText: 'The rules of the game have changed' })).toBeVisible();
+  await shot(page, '16-rules-changed');
+  await page.getByRole('button', { name: 'Understood' }).click();
+  await page.getByRole('button', { name: 'End summer' }).click();
+  await page.getByRole('button', { name: 'Carry on' }).click();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'End autumn' })).toBeVisible();
+  await expect(page.getByText('The rules of the game have changed')).toHaveCount(0);
+  await page.getByText('Replay and saved games').click();
+  await expect(page.locator('.replay-body')).toContainText('were made under earlier rules');
+});

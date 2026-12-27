@@ -13,6 +13,9 @@ people changes how it behaves through nature (inherited traits) and nurture (pol
   is `state.rng`. Never use `Math.random()` in `src/sim` or `src/content`.
 - **Playthroughs are logs.** A game is `seed + actions`. `replay(seed, actions)` rebuilds it.
   Bugs are reproduced by exporting a playthrough into `tests/playthroughs/`.
+- **Saves hold the game, not only the log.** A rule change makes an old log replay differently, so a save
+  (`src/sim/save.ts`) stores the state too, and `openSave` keeps the stored state when a replay disagrees.
+  When a field is added to the state, give it a default in `adoptState` so older saves still open.
 - **Facts explain outcomes.** Rules push `Fact`s; `state.facts` holds those from the latest
   action. The interface and the stories both read them.
 - **Facts carry impact.** A fact's `impact` says what it changed (people, food, authority, approval...).

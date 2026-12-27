@@ -12,3 +12,4 @@ export { policyNurtureTargets } from './traits';
 export { situations, policyLinks, policyFeelings, societyLinks, combinationLinks, PEOPLE_LINKS, type Situation, type SocietyLink } from './society';
 export { readCombinations, visibleCombinations, refreshCombinations, partValue, HOLD, NEAR, type CombinationReading, type PartReading } from './combinations';
 export { admit, bind, dependants, earnFreedom, enslave, flight, flightChance, keepsSlaves, release, restless, slaveStrength, trialChance, trials, PROBATION, SERVICE } from './bondage';
+export { saveGame, openSave, replayFrom, startOf, adoptState, type SavedGame, type OpenedGame } from './save';

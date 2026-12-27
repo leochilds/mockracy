@@ -7,7 +7,7 @@ import { EventModal } from './EventModal';
 import { PersonCard } from './PersonCard';
 import { POLICY_BY_ID } from '../content/policies';
 import { PolicyPanel } from './PolicyPanel';
-import { ReplayTools, ViewingBanner } from './ReplayBar';
+import { ReplayTools, RulesChangedBanner, ViewingBanner } from './ReplayBar';
 import { FactList, ReportModal } from './ReportModal';
 import { randomSeed, type GameApi } from './store';
 import { seasonName, when, yearNumber } from './text';
@@ -39,7 +39,7 @@ function NewGame({ game }: { game: GameApi }) {
   }
   return (
     <span className="new-game" role="group" aria-label="Start a new game">
-      Leave this tribe? Save it first under Replay and saved games if you want it back.
+      Start a new tribe? This one stays in your saved games.
       <button type="button" className="topbar-link" onClick={() => game.restart(randomSeed())}>
         Start a new tribe
       </button>
@@ -151,6 +151,8 @@ export function Dashboard({ game }: { game: GameApi }) {
       </header>
 
       <ViewingBanner game={game} />
+      <RulesChangedBanner game={game} />
+      {game.saveError && <div className="banner" role="alert">{game.saveError}</div>}
 
       {ended && <EndScreen state={state} game={game} />}
 
