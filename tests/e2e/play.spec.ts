@@ -156,3 +156,32 @@ test('Given a tribe that keeps slaves, when I look at it, then slaves are counte
   await expect(page.getByRole('button', { name: /Slaves restless/ })).toBeVisible();
   await shot(page, '10-slaves');
 });
+
+const loadWalkthrough = async (page: import('@playwright/test').Page, form: string, upToSeason: number) => {
+  const { readFileSync } = await import('node:fs');
+  const saved = JSON.parse(readFileSync(`docs/walkthroughs/${form}.json`, 'utf8'));
+  let seasons = 0;
+  const upTo = saved.actions.findIndex((a: { type: string }) => a.type === 'EndQuarter' && ++seasons === upToSeason);
+  const text = JSON.stringify({ game: 'mockracy', version: 1, seed: saved.seed, actions: saved.actions.slice(0, upTo + 1) });
+  await page.evaluate((t) => localStorage.setItem('mockracy.playthrough', t), text);
+  await page.goto('/');
+  const carryOn = page.getByRole('button', { name: 'Carry on' });
+  if (await carryOn.isVisible().catch(() => false)) await carryOn.click();
+};
+
+test('Given a tribe with strengths and dangers, when I look at the picture of society, then each is marked as a strength or a danger and explains itself', async ({ page }) => {
+  await loadWalkthrough(page, 'elder', 10);
+  await expect(page.getByRole('button', { name: 'Open minds, Strength', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Warriors without a cause, Danger', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Makers, Strength within reach', exact: true })).toBeVisible();
+  await expect(page.locator('.watch')).toContainText('Makers is within reach');
+  await shot(page, '11-strengths-and-dangers');
+  await page.getByRole('button', { name: 'Open minds, Strength', exact: true }).click();
+  await expect(page.locator('.web-detail')).toContainText('It lasts while all of this is true');
+  await expect(page.locator('.web-detail')).toContainText('Curiosity is');
+  await shot(page, '12-strength-detail');
+  await page.getByRole('button', { name: 'Makers, Strength within reach', exact: true }).click();
+  await expect(page.locator('.web-detail')).toContainText('Not yet');
+  await loadWalkthrough(page, 'elder', 40);
+  await shot(page, '13-many');
+});

@@ -1,4 +1,5 @@
 import { GOVERNANCE } from '../content/governance';
+import { COMBINATION_BY_ID } from '../content/combinations';
 import { POLICY_BY_ID } from '../content/policies';
 import { TRAITS, type GameState, type GovernanceId, type Person } from './types';
 import { avg, clamp, eff, expressed, fact, has, isSlave, measured, members, person, removePeople, round1, years, type Ctx } from './util';
@@ -43,12 +44,15 @@ export function approvalTarget(s: GameState, p: Person, violenceRate: number): n
   for (const id of s.policies) target += policyFeeling(p, id);
   target -= Math.min(10, violenceRate * 100);
   if (p.outsider && has(s, 'welcome')) target += 5;
+  // Strengths and dangers colour what people think: good years are credited, sieges and disorder blamed.
+  target += eff(s, 'content');
   return clamp(target);
 }
 
 export function fearTarget(s: GameState, p: Person): number {
   let target = governanceOf(s)?.baseFear ?? 0;
   for (const id of s.policies) target += POLICY_BY_ID[id]?.fear ?? 0;
+  target = Math.max(0, target + eff(s, 'fearShift'));
   // Slaves are held by force, so they fear whatever force the government has, and more.
   if (isSlave(p)) target = target * 1.2 + 14;
   // Bold people are harder to frighten.
@@ -101,11 +105,15 @@ export function authoritySources(s: GameState): AuthoritySource[] {
     const amount = POLICY_BY_ID[id]?.effects?.authority ?? 0;
     if (amount) out.push({ label: POLICY_BY_ID[id].name, amount, detail: 'For as long as it is in force.' });
   }
+  for (const id of s.combinations) {
+    const amount = COMBINATION_BY_ID[id]?.effects?.authorityGain ?? 0;
+    if (amount) out.push({ label: COMBINATION_BY_ID[id].name, amount, detail: 'For as long as it lasts.' });
+  }
   return out;
 }
 
 /** Authority gained each quarter. */
-export const authorityIncome = (s: GameState) => round1(authoritySources(s).reduce((a, x) => a + x.amount, 0));
+export const authorityIncome = (s: GameState) => Math.max(0, round1(authoritySources(s).reduce((a, x) => a + x.amount, 0)));
 
 export function collectAuthority(ctx: Ctx): void {
   const { s } = ctx;

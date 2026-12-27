@@ -38,7 +38,7 @@ export function PersonCard({ state, id, onClose }: { state: GameState; id: numbe
         <div><dt>Fears you</dt><dd>{p.fear}</dd></div>
         <div><dt>Hunger</dt><dd>{p.hunger}</dd></div>
         <div><dt>Health</dt><dd>{p.health}</dd></div>
-        {years(p) >= 15 && <div><dt>Likely to obey a law</dt><dd>{pct(obeyChance(p))}</dd></div>}
+        {years(p) >= 15 && <div><dt>Likely to obey a law</dt><dd>{pct(obeyChance(p, state))}</dd></div>}
         {years(p) >= 15 && <div><dt>Likely to attack someone this season</dt><dd>{pct(violenceChance(state, p))}</dd></div>}
       </dl>
       <p className="muted small">

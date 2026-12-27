@@ -1,7 +1,7 @@
 import { makeName } from '../content/names';
 import { blankPerson, randomNature } from './setup';
 import { inherit } from './traits';
-import type { Person } from './types';
+import type { GameState, Person } from './types';
 import { enslave } from './bondage';
 import { ADULT_AGE, clamp, eff, expressed, fact, has, householdOf, isAdult, isSlave, removePeople, season, years, zeroTraits, type Ctx } from './util';
 
@@ -15,12 +15,16 @@ export function agePeople(ctx: Ctx): void {
   }
 }
 
+/** How much a person's health moves this quarter. Under famine fever the hungry and the sick sink faster. */
+export function healthChange(s: GameState, p: Person): number {
+  let change = p.hunger < 20 ? 4 : p.hunger > 30 ? -(p.hunger - 30) / 4 : 0;
+  if (years(p) > 60) change -= 1.5;
+  if (eff(s, 'fever') && (p.hunger > 30 || p.health < 60)) change -= 3;
+  return change;
+}
+
 export function updateHealth(ctx: Ctx): void {
-  for (const p of ctx.s.people) {
-    let change = p.hunger < 20 ? 4 : p.hunger > 30 ? -(p.hunger - 30) / 4 : 0;
-    if (years(p) > 60) change -= 1.5;
-    p.health = clamp(Math.round(p.health + change));
-  }
+  for (const p of ctx.s.people) p.health = clamp(Math.round(p.health + healthChange(ctx.s, p)));
 }
 
 function baseHazard(ageYears: number): number {
@@ -47,7 +51,7 @@ export function deaths(ctx: Ctx): void {
     const y = years(p);
     let hazard = baseHazard(y);
     let cause = y >= 55 ? 'old age' : y < 1 ? 'infancy' : 'illness';
-    if (p.health < 40) hazard *= 1 + (40 - p.health) / 15;
+    if (p.health < 40) hazard *= (1 + (40 - p.health) / 15) * (eff(s, 'fever') ? 1.5 : 1);
     if (p.hunger > 50) {
       hazard *= 1 + (p.hunger - 50) / 6;
       cause = 'hunger';
@@ -57,7 +61,7 @@ export function deaths(ctx: Ctx): void {
   }
 }
 
-const related = (a: Person, b: Person) =>
+export const related = (a: Person, b: Person) =>
   (a.motherId != null && a.motherId === b.motherId) || a.motherId === b.id || a.fatherId === b.id || b.motherId === a.id || b.fatherId === a.id;
 
 export function pairUp(ctx: Ctx): void {
@@ -180,6 +184,13 @@ export function captives(ctx: Ctx, count: number): Person[] {
   return out;
 }
 
+/** The chance that an adult walks away this quarter, taking their household. Bold people go sooner. */
+export function leaveChance(s: GameState, p: Person): { chance: number; why: 'hunger' | 'discontent' } {
+  const unhappy = p.approval < 30 ? ((30 - p.approval) / 30) * 0.05 : 0;
+  const hungry = p.hunger > 45 ? ((p.hunger - 45) / 55) * 0.12 : 0;
+  return { chance: (unhappy + hungry) * (0.5 + expressed(p, 'boldness') / 100) * (1 + eff(s, 'exodus')), why: hungry > unhappy ? 'hunger' : 'discontent' };
+}
+
 export function migration(ctx: Ctx): void {
   const { s, rng } = ctx;
   // Leaving: unhappy or hungry households walk away. Bold people go sooner.
@@ -187,14 +198,11 @@ export function migration(ctx: Ctx): void {
   const leaving = new Set<number>();
   for (const p of s.people) {
     if (!isAdult(p) || isSlave(p) || p.id === s.leaderId || leaving.has(p.id) || years(p) > 55) continue;
-    const unhappy = p.approval < 30 ? ((30 - p.approval) / 30) * 0.05 : 0;
-    const hungry = p.hunger > 45 ? ((p.hunger - 45) / 55) * 0.12 : 0;
-    const chance = (unhappy + hungry) * (0.5 + expressed(p, 'boldness') / 100);
+    const { chance, why } = leaveChance(s, p);
     if (chance <= 0 || !rng.chance(chance)) continue;
     const home = householdOf(s, p, byId);
     const group = s.people.filter((q) => q.id !== s.leaderId && !isSlave(q) && householdOf(s, q, byId) === home);
     if (group.some((q) => q.id === p.partnerId && q.id === s.leaderId)) continue;
-    const why = hungry > unhappy ? 'hunger' : 'discontent';
     // Where anyone can be bound, a starving household may give itself to the tribe to be fed.
     if (why === 'hunger' && eff(s, 'bondage') && rng.chance(0.6)) {
       enslave(ctx, group, 'hunger', group.length > 1 ? `${p.name}'s household of ${group.length} could not feed itself, and bound itself to the tribe as slaves.` : `${p.name} could not feed themselves, and bound themselves to the tribe as a slave.`);
@@ -212,7 +220,8 @@ export function migration(ctx: Ctx): void {
   const openness = eff(s, 'immigration');
   // Fewer come to a tribe that will make them wait for a place, and fewer still to one that never gives it.
   const terms = eff(s, 'bornOnly') ? 0.6 : eff(s, 'trial') ? 0.85 : 1;
-  const chance = 0.07 * openness * terms * (s.lastFed > 0.95 ? 1 : 0.25);
+  // A trusted government draws strangers; a besieged tribe keeps them away.
+  const chance = 0.07 * openness * terms * (s.lastFed > 0.95 ? 1 : 0.25) * Math.max(0, 1 + eff(s, 'renown'));
   if (openness > 0 && rng.chance(Math.min(0.6, chance))) {
     const group = arrivals(ctx, 1);
     fact(ctx, {

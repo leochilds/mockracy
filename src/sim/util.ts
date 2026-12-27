@@ -1,3 +1,4 @@
+import { COMBINATION_BY_ID } from '../content/combinations';
 import { POLICY_BY_ID } from '../content/policies';
 import type { Rng } from './rng';
 import { IMPACT_KEYS, SEASONS, TRAITS, type Fact, type Impact, type ImpactKey, type GameState, type Person, type Season, type TraitName, type Traits } from './types';
@@ -47,10 +48,14 @@ export function tribeTraits(s: GameState, who: Person[] = s.people): Traits {
 
 export const has = (s: GameState, id: string) => s.policies.includes(id);
 
-/** Sum of a numeric effect across active policies. */
+/** Whether a strength or danger holds right now. */
+export const holds = (s: GameState, id: string) => s.combinations.includes(id);
+
+/** Sum of a numeric effect across active policies and the strengths and dangers that hold. */
 export function eff(s: GameState, key: string): number {
   let total = 0;
   for (const id of s.policies) total += POLICY_BY_ID[id]?.effects?.[key] ?? 0;
+  for (const id of s.combinations) total += COMBINATION_BY_ID[id]?.effects?.[key] ?? 0;
   return total;
 }
 

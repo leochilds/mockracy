@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { GOVERNANCE } from '../content/governance';
-import { ERA_POPULATION, authorityCap, authorityIncome, authoritySources, avgApproval, avgFear, conspirators, has, person, policyFeeling, restless, situations, type GameState } from '../sim';
+import { ERA_POPULATION, authorityCap, authorityIncome, authoritySources, avgApproval, avgFear, conspirators, has, person, policyFeeling, restless, situations, visibleCombinations, type GameState } from '../sim';
 import { HistoryChart, TraitChart } from './Charts';
 import { EndScreen } from './EndScreen';
 import { EventModal } from './EventModal';
@@ -50,6 +50,17 @@ function NewGame({ game }: { game: GameApi }) {
   );
 }
 
+/** Strengths and dangers worth the player's attention: dangers that hold or are close, and strengths within reach. */
+function specialWatch(s: GameState): { text: string; tone: 'good' | 'bad' }[] {
+  return visibleCombinations(s)
+    .filter((c) => c.def.tone === 'bad' || c.near)
+    .map((c) => {
+      const missing = c.parts.filter((p) => !p.met).map((p) => p.text).join('; ');
+      const text = c.holds ? `${c.def.name}. ${c.def.does}` : c.def.tone === 'bad' ? `${c.def.name} is close: ${missing}. ${c.def.does}` : `${c.def.name} is within reach: ${missing}. ${c.def.does}`;
+      return { text, tone: c.def.tone };
+    });
+}
+
 function watchList(s: GameState): string[] {
   const out: string[] = [];
   const plotters = conspirators(s);
@@ -87,14 +98,15 @@ export function Dashboard({ game }: { game: GameApi }) {
   const leader = person(state, state.leaderId);
   const net = authorityIncome(state);
   const cap = authorityCap(state);
-  const watch = watchList(state);
+  const watch = [...specialWatch(state), ...watchList(state).map((text) => ({ text, tone: 'bad' as const }))];
   const owned = state.people.filter((p) => p.status === 'slave').length;
   const waiting = state.people.filter((p) => p.status === 'newcomer').length;
   const standing = [owned ? `${owned} ${owned === 1 ? 'slave' : 'slaves'}` : '', waiting ? `${waiting} ${waiting === 1 ? 'newcomer' : 'newcomers'}` : ''].filter(Boolean).join(', ');
   const ended = state.phase === 'ended';
   // The part of the picture of society the player has picked: a policy, a trait or feeling, or a situation.
   const [picked, setPicked] = useState<string | null>(null);
-  const node = picked && (!picked.startsWith('policy:') || has(state, picked.slice(7))) ? picked : null;
+  const stillThere = (id: string) => (id.startsWith('policy:') ? has(state, id.slice(7)) : id.startsWith('combination:') ? visibleCombinations(state).some((c) => `combination:${c.def.id}` === id) : true);
+  const node = picked && stillThere(picked) ? picked : null;
   const pick = (id: string | null) => {
     setPicked(id);
     const l = lensFor(id);
@@ -189,7 +201,7 @@ export function Dashboard({ game }: { game: GameApi }) {
             <ul className="sources">
               {authoritySources(state).map((x) => (
                 <li key={x.label}>
-                  <span className="source-amount">+{x.amount}</span>
+                  <span className="source-amount">{x.amount < 0 ? `\u2212${-x.amount}` : `+${x.amount}`}</span>
                   <span>
                     <strong>{x.label}.</strong> <span className="muted">{x.detail}</span>
                   </span>
@@ -212,7 +224,7 @@ export function Dashboard({ game }: { game: GameApi }) {
               <h2>Worth watching</h2>
               <ul className="watch">
                 {watch.map((w) => (
-                  <li key={w}>{w}</li>
+                  <li key={w.text} className={w.tone === 'good' ? 'watch-good' : undefined}>{w.text}</li>
                 ))}
               </ul>
             </div>

@@ -99,6 +99,8 @@ export interface GameState {
   authority: number;
   /** Ids of active policies. */
   policies: string[];
+  /** Ids of the strengths and dangers that hold right now. Refreshed after every action. */
+  combinations: string[];
   pendingEvent: PendingEvent | null;
   /** Bias applied to the founders' natures: this tribe's inborn personality. */
   temperament: Traits;
@@ -190,4 +192,31 @@ export interface GovernanceDef {
   discounts: Record<string, number>;
   baseFear: number;
   plotFactor: number;
+}
+
+/** One of the things a combination needs: a part of the picture of society at or past a threshold. */
+export interface CombinationPart {
+  /** `trait:<name>`, `feeling:approval|fear`, `situation:<id>`, `policy:<id>` or `measure:<id>`. Each reads 0 to 100. */
+  node: string;
+  min?: number;
+  max?: number;
+}
+
+/**
+ * A strength or a danger: a special situation that exists only while all of its parts hold.
+ * It acts through `effects` (read by `eff`, like a policy's) and through `nurture`.
+ */
+export interface CombinationDef {
+  id: string;
+  name: string;
+  tone: 'good' | 'bad';
+  parts: CombinationPart[];
+  /** What it is. */
+  text: string;
+  /** What it does, for the player. */
+  does: string;
+  effects?: Record<string, number>;
+  nurture?: Partial<Traits>;
+  /** What it pushes on in the picture of society. */
+  feeds: { to: string; sign: 1 | -1; weight: number; why: string }[];
 }

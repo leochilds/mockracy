@@ -114,7 +114,7 @@ Feature: Slaves
     And a "freed" fact is recorded
 
   Scenario: Members of the tribe can be made slaves for their offences
-    Given a tribe with seed 7 ruled by the strongest
+    Given a tribe with seed 1 ruled by the strongest
     And the tribe has grown to 60 people
     And everyone in the tribe has natural Aggression 85
     And "bondage_wide" and "guards" are in force

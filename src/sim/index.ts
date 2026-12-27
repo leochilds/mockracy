@@ -5,9 +5,10 @@ export { replay, finalState, exportPlaythrough, importPlaythrough } from './repl
 export * from './util';
 export { enactBlocker, repealBlocker, policyCost, repealCost, baseCost, consent, feelingAboutChange, type Consent } from './policies';
 export { authorityIncome, authorityCap, authoritySources, type AuthoritySource, avgApproval, avgFear, approvalTarget, policyFeeling, fearTarget } from './politics';
-export { obeyChance, compliance, violenceChance, tabooHold } from './behaviour';
+export { obeyChance, compliance, violenceChance, tabooHold, catchChance } from './behaviour';
 export { conspirators } from './events';
 export { ERA_POPULATION } from './endings';
 export { policyNurtureTargets } from './traits';
-export { situations, policyLinks, policyFeelings, societyLinks, PEOPLE_LINKS, type Situation, type SocietyLink } from './society';
+export { situations, policyLinks, policyFeelings, societyLinks, combinationLinks, PEOPLE_LINKS, type Situation, type SocietyLink } from './society';
+export { readCombinations, visibleCombinations, refreshCombinations, partValue, HOLD, NEAR, type CombinationReading, type PartReading } from './combinations';
 export { admit, bind, dependants, earnFreedom, enslave, flight, flightChance, keepsSlaves, release, restless, slaveStrength, trialChance, trials, PROBATION, SERVICE } from './bondage';

@@ -43,7 +43,7 @@ const hunters = (s: GameState) => {
   return h.length ? h : adults(s).filter((p) => years(p) < 55);
 };
 /** How well the tribe's hunters face danger together: boldness and cooperation, 0 to 1. */
-export const nerve = (s: GameState) => avg(hunters(s).map((p) => (expressed(p, 'boldness') + expressed(p, 'cooperation')) / 200));
+export const nerve = (s: GameState) => avg(hunters(s).map((p) => (expressed(p, 'boldness') + expressed(p, 'cooperation')) / 200)) + eff(s, 'nerve');
 const hurt = (ctx: Ctx, p: Person, amount: number) => {
   p.health = clamp(p.health - amount);
 };
@@ -62,20 +62,21 @@ const loseHerd = (s: GameState, share: number) => {
  * them, and so does a tribe that looks too weak to stop them.
  */
 export const raidWeight = (s: GameState) =>
-  s.quarter < 6 ? 0 : 1.1 + s.enmity / 18 + (s.food > s.people.length ? 0.5 : 0) + (defenceStrength(s) < raidStrength(s) ? 0.9 : 0);
+  s.quarter < 6 ? 0 : 1.1 + s.enmity / 18 + (s.food > s.people.length ? 0.5 : 0) + (defenceStrength(s) < raidStrength(s) ? 0.9 : 0) + eff(s, 'raidDraw');
 /** How strong a raid is before luck: it grows with the tribe, and with how much the neighbours hate it. */
 export const raidStrength = (s: GameState) => s.people.length * 0.22 * (0.8 + s.enmity / 120);
 
 /** How much fight the tribe can put up. Its people's real traits decide this. */
 export function defenceStrength(s: GameState): number {
-  let total = eff(s, 'defence');
+  let total = 0;
   for (const p of adults(s)) {
     // Slaves are not armed, and would not fight for the tribe if they were.
     if (years(p) > 55 || isSlave(p)) continue;
     const spirit = (expressed(p, 'aggression') + expressed(p, 'boldness')) / 200;
     total += spirit * (p.role === 'guard' ? 2 : p.role === 'hunt' ? 1.3 : 0.6) * (0.5 + p.health / 200);
   }
-  return round1(total);
+  // Fighters who hold together are worth more than their number.
+  return round1(eff(s, 'defence') + total * (1 + eff(s, 'drill')));
 }
 const BEASTS = ['A bear', 'A great cat', 'A wolf pack'];
 const upcoming = (s: GameState) => season(s);
@@ -379,7 +380,8 @@ export const EVENTS: EventDef[] = [
             }
             return result(ctx, 'rival_raid', 'The raiders were driven off. The tribe is proud, and the neighbours will remember it.', 'good');
           }
-          const dead = fighters.slice(0, ratio < 0.35 ? Math.ceil(fighters.length * 0.4) : ratio < 0.6 ? rng.int(2, 4) : rng.int(1, 3));
+          // Disciplined fighters fall back in order, and lose fewer doing it.
+          const dead = fighters.slice(0, ratio < 0.35 ? Math.ceil(fighters.length * 0.4) : Math.max(1, (ratio < 0.6 ? rng.int(2, 4) : rng.int(1, 3)) - eff(s, 'fewerLosses')));
           const lost = loseFood(s, 0.6);
           if (s.herd) loseHerd(s, 0.4);
           for (const p of dead) die(ctx, p, 'violence', `${p.name} was killed by raiders.`);
@@ -602,7 +604,9 @@ export const EVENTS: EventDef[] = [
     // Slaves rise when enough of them are neither frightened nor reconciled, and the more so the more they are against the free.
     weight: (s) => {
       const angry = restless(s).length;
-      return angry >= 3 ? 0.5 + (6 * angry) / Math.max(1, members(s).length) : 0;
+      // Slaves who outnumber their masters need fewer among them to be ready.
+      const bold = eff(s, 'unrest');
+      return angry >= (bold ? 2 : 3) ? (0.5 + (6 * angry) / Math.max(1, members(s).length)) * (1 + bold) : 0;
     },
     choices: [
       {

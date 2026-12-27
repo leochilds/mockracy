@@ -1,6 +1,7 @@
 import { GOVERNANCE } from '../content/governance';
 import { pickLeader } from './politics';
 import { enact, repeal } from './policies';
+import { refreshCombinations } from './combinations';
 import { checkEndings } from './endings';
 import { resolveEvent } from './events';
 import { runQuarter } from './quarter';
@@ -20,6 +21,8 @@ export function step(state: GameState, action: Action): GameState {
   s.facts = [];
   const ctx: Ctx = { s, rng: openRng(s.rng), facts: s.facts };
   apply(ctx, action);
+  // A policy or an event's outcome can make or break a strength or a danger at once.
+  if (s.phase !== 'ended' && !ctx.facts.some((f) => f.type === 'rejected')) refreshCombinations(ctx);
   s.rng = ctx.rng.state;
   return s;
 }

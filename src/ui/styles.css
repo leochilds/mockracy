@@ -263,3 +263,21 @@ h4 { margin: 0 0 4px; font-size: 0.86rem; font-weight: 700; }
 .consent-rest { flex: 1; }
 .consent-against { background: #f47230; }
 .consent-silenced { background: repeating-linear-gradient(135deg, #f9b996 0 3px, #e3e8e0 3px 6px); }
+
+/* Strengths and dangers in the picture of society */
+.web-good > rect:first-child { fill: #e2f2e0; stroke: var(--good); stroke-width: 2; }
+.web-bad > rect:first-child { fill: #fbe5e2; stroke: var(--bad); stroke-width: 2; }
+.web-near > rect:first-child { fill: #fff; stroke-dasharray: 5 4; stroke-width: 1.5; }
+.web-tag { font-size: 11px; font-weight: 700; font-family: inherit; }
+.web-good .web-tag { fill: var(--good); }
+.web-bad .web-tag { fill: var(--bad); }
+.key-box { display: inline-block; width: 14px; height: 10px; border-radius: 3px; border: 2px solid; vertical-align: -1px; }
+.web-key-good { background: #e2f2e0; border-color: var(--good); }
+.web-key-bad { background: #fbe5e2; border-color: var(--bad); }
+.tone-tag { font-size: 0.74rem; font-weight: 700; border-radius: 999px; padding: 1px 9px; margin-left: 8px; border: 1.5px solid; vertical-align: 2px; white-space: nowrap; }
+.tone-good { color: var(--good); background: #e2f2e0; }
+.tone-bad { color: var(--bad); background: #fbe5e2; }
+.parts { display: flex; flex-direction: column; gap: 3px; font-size: 0.9rem; margin: 4px 0; }
+.part-met { color: var(--good); font-weight: 600; }
+.part-unmet { color: var(--ink); }
+.watch li.watch-good { border-left-color: var(--good); }

@@ -1,3 +1,4 @@
+import { COMBINATION_BY_ID } from '../content/combinations';
 import { POLICY_BY_ID } from '../content/policies';
 import type { Rng } from './rng';
 import { TRAITS, type GameState, type Person, type Traits } from './types';
@@ -10,11 +11,15 @@ export function inherit(mother: Traits, father: Traits, rng: Rng): Traits {
   return out;
 }
 
-/** The push that active policies put on each nurtured trait. */
+/** The push that active policies, and the strengths and dangers that hold, put on each nurtured trait. */
 export function policyNurtureTargets(s: GameState): Traits {
   const out = zeroTraits();
   for (const id of s.policies) {
     const n = POLICY_BY_ID[id]?.nurture;
+    if (n) for (const t of TRAITS) out[t] += n[t] ?? 0;
+  }
+  for (const id of s.combinations) {
+    const n = COMBINATION_BY_ID[id]?.nurture;
     if (n) for (const t of TRAITS) out[t] += n[t] ?? 0;
   }
   for (const t of TRAITS) out[t] = clamp(out[t], -35, 35);
@@ -37,7 +42,7 @@ export function driftNurture(s: GameState, exp: Experience): void {
   const parentWeight = has(s, 'fosterage') ? 0.08 : 0.2;
   for (const p of s.people) {
     const child = p.age < ADULT_AGE;
-    const rate = child ? 0.06 * teach : 0.012;
+    const rate = child ? 0.06 * teach : 0.012 * (1 + eff(s, 'adultLearning'));
     const parents = [p.motherId, p.fatherId].map((id) => (id != null ? byId.get(id) : undefined)).filter(Boolean) as Person[];
     for (const t of TRAITS) {
       let target = targets[t];
