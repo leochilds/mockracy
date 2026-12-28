@@ -15,6 +15,7 @@ export type Sex = 'f' | 'm';
 export type Standing = 'free' | 'newcomer' | 'slave';
 export type Role = 'child' | 'forage' | 'hunt' | 'fish' | 'farm' | 'herd' | 'craft' | 'guard' | 'elder';
 export type GovernanceId = 'elder' | 'leader' | 'strongest';
+export type Era = 'tribe' | 'village';
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 export const SEASONS: Season[] = ['spring', 'summer', 'autumn', 'winter'];
 
@@ -98,6 +99,8 @@ export interface GameState {
   rng: number;
   /** Quarters elapsed. Quarter 0 is the first spring. */
   quarter: number;
+  /** A tribe until it outgrows itself, then a village. */
+  era: Era;
   phase: 'chooseGovernance' | 'playing' | 'event' | 'ended';
   governance: GovernanceId | null;
   leaderId: number | null;

@@ -1,4 +1,4 @@
-import { obeyChance, person, violenceChance, years, type GameState } from '../sim';
+import { folk, obeyChance, person, violenceChance, years, type GameState } from '../sim';
 import { ROLE_LABEL, when } from './text';
 import { TraitRadar } from './TraitRadar';
 
@@ -9,7 +9,7 @@ export function PersonCard({ state, id, onClose }: { state: GameState; id: numbe
   if (!p) {
     return (
       <aside className="card person">
-        <p>This person is no longer with the tribe.</p>
+        <p>This person is no longer here.</p>
         <button type="button" className="btn" onClick={onClose}>Close</button>
       </aside>
     );
@@ -25,9 +25,9 @@ export function PersonCard({ state, id, onClose }: { state: GameState; id: numbe
           <h3>{p.name}</h3>
           <p className="muted">
             {years(p)} years old, {ROLE_LABEL[p.role].toLowerCase()}
-            {p.id === state.leaderId ? ', leader of the tribe' : ''}
+            {p.id === state.leaderId ? `, leader of the ${folk(state)}` : ''}
             {p.outsider ? ', came from outside' : ''}
-            {p.status === 'slave' ? `. A slave of the tribe since ${when(p.boundSince).toLowerCase()}: no say, and everything they gather is the tribe\u2019s` : p.status === 'newcomer' ? `. A newcomer since ${when(p.boundSince).toLowerCase()}: not yet a member, so no say` : ''}
+            {p.status === 'slave' ? `. A slave of the ${folk(state)} since ${when(p.boundSince).toLowerCase()}: no say, and everything they gather is the ${folk(state)}\u2019s` : p.status === 'newcomer' ? `. A newcomer since ${when(p.boundSince).toLowerCase()}: not yet a member, so no say` : ''}
           </p>
         </div>
         <button type="button" className="btn btn-quiet" onClick={onClose} aria-label="Close">Close</button>

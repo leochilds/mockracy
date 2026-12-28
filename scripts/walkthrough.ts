@@ -44,9 +44,9 @@ function reason(s: GameState, id: string): string {
 function write(form: GovernanceId): void {
   const all: Played[] = [];
   for (let i = 0; i < GAMES; i++) all.push(playAs(1 + (i % 20), form, 1 + Math.floor(i / 20), 240));
-  const done = all.filter((g) => g.state.ending?.kind === 'era_complete');
+  const done = all.filter((g) => g.state.era === 'village');
   const outcomes: Record<string, number> = {};
-  for (const g of all) outcomes[g.state.ending?.kind ?? 'ongoing'] = (outcomes[g.state.ending?.kind ?? 'ongoing'] ?? 0) + 1;
+  for (const g of all) { const k = g.state.ending?.kind ?? (g.state.era === 'village' ? 'village' : 'ongoing'); outcomes[k] = (outcomes[k] ?? 0) + 1; }
   const profiles = done.map(profile);
   const mid = profiles[0].map((_, k) => median(profiles.map((p) => p[k])));
   const width = profiles[0].map((_, k) => spread(profiles.map((p) => p[k])));
@@ -62,7 +62,7 @@ function write(form: GovernanceId): void {
   out.push(`This is the most ordinary of ${GAMES} simulated games under this form of governance, not the fastest. The simulated player favours the policies this form makes natural, reads the picture of society, and makes no attempt to be efficient.`, '');
   out.push(`- **Tribe number:** ${seed}`);
   out.push(`- **This game:** a village in ${game.state.quarter} seasons (${Math.floor(game.state.quarter / 4)} years), ending with ${game.state.people.length} people.`);
-  out.push(`- **All ${GAMES} games:** ${done.length} reached a village, typically in ${median(lengths)} seasons (half of them between ${[...lengths].sort((a, b) => a - b)[Math.floor(lengths.length * 0.25)]} and ${[...lengths].sort((a, b) => a - b)[Math.floor(lengths.length * 0.75)]}).${Object.entries(outcomes).filter(([k]) => k !== 'era_complete').map(([k, v]) => (k === 'ongoing' ? ` ${v} had still not got there after 240 seasons.` : ` ${v} ended as "${k.replace('_', ' ')}".`)).join('')}`);
+  out.push(`- **All ${GAMES} games:** ${done.length} reached a village, typically in ${median(lengths)} seasons (half of them between ${[...lengths].sort((a, b) => a - b)[Math.floor(lengths.length * 0.25)]} and ${[...lengths].sort((a, b) => a - b)[Math.floor(lengths.length * 0.75)]}).${Object.entries(outcomes).filter(([k]) => k !== 'village').map(([k, v]) => (k === 'ongoing' ? ` ${v} had still not got there after 240 seasons.` : ` ${v} ended as "${k.replace('_', ' ')}".`)).join('')}`);
   out.push('', '## How to follow it', '');
   out.push(`1. Start a new game, enter tribe number **${seed}**, and choose **${gov.name}**.`);
   out.push('2. Do exactly what each season lists, in order, then end the season. If a season is not listed, just end it.');
@@ -121,14 +121,14 @@ function write(form: GovernanceId): void {
   });
   flush(year + 1);
   if (quiet.length) out.push(`**Year${quiet.length > 1 ? `s ${quiet[0]} to ${quiet[quiet.length - 1]}` : ` ${quiet[0]}`}:** nothing to decide. End each season.`, '');
-  out.push('## How it ends', '', `${game.state.ending!.text}`, '');
+  out.push('## How it ends', '', `${states[states.length - 1].facts.find((f) => f.type === 'era_begins')!.text} The game goes on from here as a village.`, '');
   out.push(`Ways of the tribe at the end: ${game.state.policies.map((id) => POLICY_BY_ID[id].name).join(', ')}.`, '');
 
   mkdirSync('docs/walkthroughs', { recursive: true });
   writeFileSync(`docs/walkthroughs/${form}.md`, out.join('\n'));
   const file = exportPlaythrough(seed, game.actions);
   writeFileSync(`docs/walkthroughs/${form}.json`, file + '\n');
-  const expected = { ending: 'era_complete', quarter: game.state.quarter, population: game.state.people.length, rng: game.state.rng };
+  const expected = { ending: null, era: 'village', quarter: game.state.quarter, population: game.state.people.length, rng: game.state.rng };
   writeFileSync(`tests/playthroughs/walkthrough-${form}.json`, JSON.stringify({ ...JSON.parse(file), expected }) + '\n');
   console.log(`${form}: tribe ${seed}, ${game.state.quarter} seasons; ${done.length}/${GAMES} reached a village, median ${median(lengths)}`, outcomes);
 }

@@ -8,7 +8,9 @@ const arg = (name: string, fallback: string) => {
   return i >= 0 ? process.argv[i + 1] : fallback;
 };
 const games = Number(arg('games', '60'));
-const quarters = Number(arg('quarters', '240'));
+/** `--town`: carry on through the village era instead of stopping when the tribe becomes one. */
+const toTown = process.argv.includes('--town');
+const quarters = Number(arg('quarters', toTown ? '600' : '240'));
 const forms = arg('form', 'elder,leader,strongest').split(',') as GovernanceId[];
 const q = (v: number[], f: number) => [...v].sort((a, b) => a - b)[Math.min(v.length - 1, Math.floor(v.length * f))];
 
@@ -34,10 +36,10 @@ export function ledger(g: Played) {
 if (process.argv[1]?.endsWith('balance.ts')) {
   for (const form of forms) {
     const all: Played[] = [];
-    for (let i = 0; i < games; i++) all.push(playAs(1 + (i % 20), form, 1 + Math.floor(i / 20), quarters));
+    for (let i = 0; i < games; i++) all.push(playAs(1 + (i % 20), form, 1 + Math.floor(i / 20), quarters, toTown));
     const outcomes: Record<string, number> = {};
-    for (const g of all) outcomes[g.state.ending?.kind ?? 'ongoing'] = (outcomes[g.state.ending?.kind ?? 'ongoing'] ?? 0) + 1;
-    const won = all.filter((g) => g.state.ending?.kind === 'era_complete').map((g) => g.state.quarter);
+    for (const g of all) { const k = g.state.ending?.kind ?? (!toTown && g.state.era === 'village' ? 'village' : 'ongoing'); outcomes[k] = (outcomes[k] ?? 0) + 1; }
+    const won = all.filter((g) => (toTown ? g.state.ending?.kind === 'era_complete' : g.state.era === 'village')).map((g) => g.state.quarter);
     const totals: Record<string, number> = {};
     for (const g of all) for (const [k, v] of Object.entries(ledger(g))) totals[k] = (totals[k] ?? 0) + v / games;
     const at = (n: number) => q(all.map((g) => g.state.history[Math.min(n, g.state.history.length - 1)].population), 0.5);
@@ -47,7 +49,8 @@ if (process.argv[1]?.endsWith('balance.ts')) {
     console.log(`  last policy enacted at ${Math.round(q(lastEnact, 0.5) * 100)}% of the way through the game (median)`);
     const owned = all.map((g) => g.state.people.filter((p) => p.status === 'slave').length);
     console.log(`  slaves at the end: median ${q(owned, 0.5)}, most ${Math.max(...owned)}; enmity at the end: median ${q(all.map((g) => g.state.enmity), 0.5)}`);
-    console.log(`  median population at season 20/40/80/120: ${at(20)} / ${at(40)} / ${at(80)} / ${at(120)}`);
+    console.log(`  median population at season 20/40/80/120/200/300/400: ${[20, 40, 80, 120, 200, 300, 400].map(at).join(" / ")}`);
+    if (toTown) { const v = all.filter((g) => g.state.era === "village"); console.log(`  became a village: ${v.length}/${games}; of those: ${JSON.stringify(v.reduce((o: Record<string, number>, g) => { const k = g.state.ending?.kind ?? "ongoing"; o[k] = (o[k] ?? 0) + 1; return o; }, {}))}`); }
     // Strengths and dangers: how many games each appeared in, and for what share of those games it held.
     const special: Record<string, { games: number; share: number }> = {};
     for (const g of all) {

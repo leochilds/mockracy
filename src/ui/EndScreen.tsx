@@ -1,6 +1,6 @@
 import { POLICY_BY_ID } from '../content/policies';
 import { GOVERNANCE } from '../content/governance';
-import type { GameState } from '../sim';
+import { folk, inEra, type GameState } from '../sim';
 import { TraitChart, HistoryChart } from './Charts';
 import { randomSeed, type GameApi } from './store';
 import { when } from './text';
@@ -14,7 +14,7 @@ const TITLES: Record<string, string> = {
   slave_revolt: 'The slaves took the tribe',
   overrun: 'The tribe was overrun',
   dissolved: 'The tribe is no more',
-  era_complete: 'The tribe has outgrown itself',
+  era_complete: 'The village has become a town',
 };
 
 export function EndScreen({ state, game }: { state: GameState; game: GameApi }) {
@@ -22,14 +22,14 @@ export function EndScreen({ state, game }: { state: GameState; game: GameApi }) 
   const start = state.history[0];
   return (
     <section className="card end" aria-live="polite">
-      <h2>{TITLES[e.kind]}</h2>
+      <h2>{inEra(state, TITLES[e.kind])}</h2>
       <p className="lede">{e.text}</p>
       <p>
-        Your government lasted {Math.floor(e.quarter / 4)} years and {e.quarter % 4} seasons, ending in {when(e.quarter).toLowerCase()}. The tribe went from {start.population} people to {state.people.length} under{' '}
+        Your government lasted {Math.floor(e.quarter / 4)} years and {e.quarter % 4} seasons, ending in {when(e.quarter).toLowerCase()}. It went from {start.population} people to {state.people.length} under{' '}
         {GOVERNANCE[state.governance!].name.toLowerCase()}.
       </p>
       <p>
-        <strong>Ways of the tribe at the end:</strong> {state.policies.map((id) => POLICY_BY_ID[id].name).join(', ')}.
+        <strong>Ways of the {folk(state)} at the end:</strong> {state.policies.map((id) => POLICY_BY_ID[id].name).join(', ')}.
       </p>
       <div className="end-charts">
         <TraitChart state={state} />

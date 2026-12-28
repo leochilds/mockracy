@@ -33,6 +33,17 @@ describe('long runs', () => {
     });
   }
 
+  it('a village stays sane all the way to a town', () => {
+    let towns = 0;
+    for (const form of forms) for (let seed = 1; seed <= 3; seed++) {
+      const { state } = play(seed, form, 'builder', 600, true);
+      assertSane(state);
+      if (state.era === 'village') expect(state.people.length).toBeLessThanOrEqual(520);
+      if (state.ending?.kind === 'era_complete') towns++;
+    }
+    expect(towns).toBeGreaterThan(0);
+  }, 120_000);
+
   it('an unmanaged tribe neither explodes nor always dies out', () => {
     const pops = [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => play(seed, 'elder', 'none', 80).state.people.length);
     expect(Math.max(...pops)).toBeLessThan(120);
@@ -42,10 +53,12 @@ describe('long runs', () => {
   it('the era can be completed, and the government can fall', () => {
     const endings = new Set<string>();
     for (let seed = 1; seed <= 6; seed++) {
-      endings.add(play(seed, 'leader', 'builder', 240).state.ending?.kind ?? 'ongoing');
-      endings.add(play(seed, 'leader', 'none', 240).state.ending?.kind ?? 'ongoing');
+      for (const strategy of ['builder', 'none']) {
+        const { state } = play(seed, 'leader', strategy, 240);
+        endings.add(state.ending?.kind ?? (state.era === 'village' ? 'village' : 'ongoing'));
+      }
     }
-    expect(endings.has('era_complete')).toBe(true);
+    expect(endings.has('village')).toBe(true);
     expect(endings.has('coup') || endings.has('deposed')).toBe(true);
   });
 
@@ -91,7 +104,7 @@ describe('stored playthroughs', () => {
       const p = importPlaythrough(text);
       const expected = JSON.parse(text).expected;
       const s = finalState(p.seed, p.actions);
-      expect({ ending: s.ending?.kind ?? null, quarter: s.quarter, population: s.people.length, rng: s.rng }).toEqual(expected);
+      expect({ ending: s.ending?.kind ?? null, era: s.era, quarter: s.quarter, population: s.people.length, rng: s.rng }).toEqual(expected);
     });
   }
 });

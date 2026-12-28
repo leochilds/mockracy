@@ -19,8 +19,8 @@ export const IMPACT_LABEL: Record<ImpactKey, string> = {
 const GROUPS: { title: string; types: string[] }[] = [
   { title: 'Events', types: ['event_result', 'event_averted'] },
   { title: 'Strengths and dangers', types: ['combination_formed', 'combination_broken'] },
-  { title: 'What the tribe asks', types: ['demand_raised', 'demand_kept', 'demand_ignored', 'demand_lapsed'] },
-  { title: 'Power', types: ['ending', 'warning', 'succession', 'vote'] },
+  { title: 'What the people ask', types: ['demand_raised', 'demand_kept', 'demand_ignored', 'demand_lapsed'] },
+  { title: 'Power', types: ['era_begins', 'ending', 'warning', 'succession', 'vote'] },
   { title: 'Food and work', types: ['food', 'shared', 'slave_labour', 'hunger', 'feast', 'trade', 'raid_out', 'injury'] },
   { title: 'Law and order', types: ['violence', 'theft', 'defiance', 'punished', 'exiled'] },
   { title: 'Who belongs', types: ['captured', 'taken', 'enslaved', 'escaped', 'freed', 'admitted', 'trial_failed'] },

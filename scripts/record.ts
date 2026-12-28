@@ -13,7 +13,7 @@ const runs: [string, number, GovernanceId, string][] = [
 ];
 for (const [name, seed, form, strategy] of runs) {
   const { state, actions } = play(seed, form, strategy, 200);
-  const expected = { ending: state.ending?.kind ?? null, quarter: state.quarter, population: state.people.length, rng: state.rng };
+  const expected = { ending: state.ending?.kind ?? null, era: state.era, quarter: state.quarter, population: state.people.length, rng: state.rng };
   writeFileSync(`tests/playthroughs/${name}.json`, JSON.stringify({ ...JSON.parse(exportPlaythrough(seed, actions)), expected }) + '\n');
   console.log(name, expected);
 }

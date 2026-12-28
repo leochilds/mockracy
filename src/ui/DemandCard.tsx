@@ -1,5 +1,5 @@
 import { POLICIES, POLICY_BY_ID } from '../content/policies';
-import { consent, demandStakes, enactBlocker, person, policyCost, repealBlocker, repealCost, type GameState } from '../sim';
+import { folk, inEra, consent, demandStakes, enactBlocker, person, policyCost, repealBlocker, repealCost, type GameState } from '../sim';
 import type { GameApi } from './store';
 import { when } from './text';
 
@@ -32,9 +32,9 @@ export function DemandCard({ state, game, onSelect }: { state: GameState; game: 
   const ask = !enacting ? <>an end to <strong>{def.name}</strong></> : old ? <><strong>{def.name}</strong> in place of {old.name.toLowerCase()}</> : <><strong>{def.name}</strong></>;
   const label = !enacting ? `Abandon for ${cost} authority` : old ? `Make the change for ${cost} authority` : `Enact for ${cost} authority`;
   return (
-    <div className="card demand" aria-label="The tribe asks">
+    <div className="card demand" aria-label={`The ${folk(state)} asks`}>
       <div className="row-between">
-        <h2>The tribe asks</h2>
+        <h2>The {folk(state)} asks</h2>
         <span className="demand-due">{left <= 1 ? 'This is the last season' : `${left} seasons left`}</span>
       </div>
       <p>
@@ -43,11 +43,11 @@ export function DemandCard({ state, game, onSelect }: { state: GameState; game: 
             <button type="button" className="link" onClick={() => onSelect(speaker.id)}>{speaker.name}</button> speaks for {stakes.who}
           </>
         ) : (
-          'The tribe speaks'
+          `The ${folk(state)} speaks`
         )}
         : they want {ask}. <strong>{c.for}</strong> of {c.adults} adult members want it and {c.against} are against.
       </p>
-      <p className="small muted">{def.description}</p>
+      <p className="small muted">{inEra(state, def.description)}</p>
       <dl className="stakes">
         <div className="stake stake-good">
           <dt>If you do it</dt>

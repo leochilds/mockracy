@@ -111,7 +111,7 @@ test('Given a society, when I select parts of its picture, then I see the links 
 test('Given policies that exclude each other, when I open the choice, then the options sit on one line with the cost of changing', async ({ page }) => {
   await page.getByRole('article').filter({ hasText: 'The eldest rules' }).getByRole('button', { name: 'Govern this way' }).click();
   await page.getByRole('tab', { name: /Settlement/ }).click();
-  const choice = page.getByRole('group', { name: 'Where the tribe lives' });
+  const choice = page.getByRole('group', { name: 'Where the people live' });
   await expect(choice.locator('[data-policy="roaming"]')).toContainText('In force');
   await expect(choice.locator('[data-policy="seasonal_camps"]')).toContainText(/\d+ authority/);
   await expect(choice.locator('[data-policy="permanent_settlement"]')).toContainText(/\d+ authority/);
@@ -276,7 +276,7 @@ test('Given a tribe that wants something, when it asks and I do it, then I am to
   }
   const choice = page.locator('.choice:not([disabled])').first();
   if (await choice.isVisible()) await choice.click();
-  await expect(page.getByRole('dialog')).toContainText('What the tribe asks');
+  await expect(page.getByRole('dialog')).toContainText('What the people ask');
   await page.getByRole('button', { name: 'Carry on' }).click();
   await expect(asks).toContainText('Storytelling nights');
   await expect(asks).toContainText('If you do it');
@@ -287,4 +287,30 @@ test('Given a tribe that wants something, when it asks and I do it, then I am to
   await asks.getByRole('button', { name: /^Enact for \d+ authority$/ }).click();
   await expect(asks).toHaveCount(0);
   await expect(page.locator('.report')).toContainText('People saw that they had been heard');
+});
+
+test('Given a village of several hundred, when I open it, then everyone is still shown and the goal is a town', async ({ page }) => {
+  const { readFileSync } = await import('node:fs');
+  await page.evaluate((t) => localStorage.setItem('mockracy.playthrough', t), readFileSync('tests/fixtures/village-large.json', 'utf8'));
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'The village', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Growing into a town' })).toBeVisible();
+  const people = await page.locator('.field .dot').count();
+  expect(people).toBeGreaterThan(400);
+  await expect(page.getByRole('img', { name: `${people} of 500 people` })).toBeVisible();
+  await shot(page, '16-village-large');
+  // The village can be governed like the tribe it was.
+  await page.locator('.field .dot').first().click();
+  await expect(page.locator('.person')).toBeVisible();
+  await page.getByRole('button', { name: /^End (spring|summer|autumn|winter)$/ }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+});
+
+test('Given a game that ended at 150 people under the old rules, when I open it, then it carries on as a village', async ({ page }) => {
+  const { readFileSync } = await import('node:fs');
+  await page.evaluate((t) => localStorage.setItem('mockracy.playthrough', t), readFileSync('tests/fixtures/finished-under-old-rules.json', 'utf8'));
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'The village', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^End (spring|summer|autumn|winter)$/ })).toBeEnabled();
+  await shot(page, '17-carried-on');
 });

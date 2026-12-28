@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { COMBINATION_BY_ID } from '../content/combinations';
 import { POLICY_BY_ID } from '../content/policies';
-import { TRAITS, adults, avg, avgApproval, avgFear, combinationLinks, expressed, policyFeelings, situations, societyLinks, visibleCombinations, type CombinationReading, type GameState, type Situation, type SocietyLink, type TraitName } from '../sim';
+import { folk, inEra, TRAITS, adults, avg, avgApproval, avgFear, combinationLinks, expressed, policyFeelings, situations, societyLinks, visibleCombinations, type CombinationReading, type GameState, type Situation, type SocietyLink, type TraitName } from '../sim';
 import { LENS_HUE, type Lens } from './colours';
 import { TRAIT_HELP, TRAIT_LABEL } from './text';
 
@@ -120,7 +120,7 @@ export function SocietyWeb({ state, selected, onSelect }: Props) {
       </div>
       <div className="web-scroll">
         <svg viewBox={`-2 -26 ${W + ARC_ROOM} ${height + 30}`} role="group" aria-label="How policies, people and situations are linked">
-          {['The ways of the tribe', 'What its people are like', 'The situations it is in'].map((title, i) => (
+          {[`The ways of the ${folk(state)}`, 'What its people are like', 'The situations it is in'].map((title, i) => (
             <text key={title} x={COL_X[i]} y={-10} className="web-title">{title}</text>
           ))}
           <g fill="none">
@@ -212,7 +212,7 @@ function LinkList({ title, links, side, sits, onSelect }: { title: string; links
 /** What the selected part of the picture is, what pushes on it, and what it pushes on. */
 export function SocietyDetail({ state, selected, onSelect }: { state: GameState; selected: string; onSelect(id: string | null): void }) {
   const sits = situations(state);
-  const links = pictureLinks(state);
+  const links = pictureLinks(state).map((l) => ({ ...l, why: inEra(state, l.why) }));
   const [kind, key] = selected.split(':');
   const special = kind === 'combination' ? visibleCombinations(state).find((c) => c.def.id === key) : undefined;
   const incoming = links.filter((l) => l.to === selected);
@@ -222,22 +222,22 @@ export function SocietyDetail({ state, selected, onSelect }: { state: GameState;
   if (kind === 'situation') {
     const s = sits.find((x) => x.id === key);
     text = s?.text ?? '';
-    showing = s?.people.length ? 'The people involved are picked out in the tribe below.' : '';
+    showing = s?.people.length ? 'The people involved are picked out among the people below.' : '';
   } else if (kind === 'trait') {
     text = TRAIT_HELP[key as TraitName];
-    showing = 'The tribe below is shaded by it.';
+    showing = 'The people below are shaded by it.';
   } else if (kind === 'feeling') {
     text = key === 'approval' ? 'What adults think of your government. It is not the same as how they behave.' : 'How afraid adults are of your government. Frightened people obey, and do not challenge openly.';
-    showing = 'The tribe below is shaded by it.';
+    showing = 'The people below are shaded by it.';
   } else if (kind === 'combination') {
     text = special ? `${special.def.text} ${special.holds ? special.def.does : `If it comes about: ${special.def.does}`}` : '';
   } else {
     const f = policyFeelings(state, key);
     text = `${POLICY_BY_ID[key]?.description ?? ''} ${f.like} adults like it and ${f.dislike} dislike it.`;
-    showing = 'The tribe below is shaded by how each person feels about it.';
+    showing = 'The people below are shaded by how each person feels about it.';
   }
   return (
-    <div className="web-detail" aria-live="polite">
+    <div className="web-detail" aria-live="polite" data-era={state.era}>
       <div className="row-between">
         <h3>
           {nodeLabel(selected, sits)}
@@ -246,7 +246,7 @@ export function SocietyDetail({ state, selected, onSelect }: { state: GameState;
         <button type="button" className="btn btn-quiet" onClick={() => onSelect(null)}>Close</button>
       </div>
       <p>
-        {text} <span className="muted">{showing}</span>
+        {inEra(state, text)} <span className="muted">{showing}</span>
       </p>
       {special && (
         <div>

@@ -1,7 +1,7 @@
 import { COMBINATION_BY_ID } from '../content/combinations';
 import { POLICY_BY_ID } from '../content/policies';
 import type { Rng } from './rng';
-import { IMPACT_KEYS, SEASONS, TRAITS, type Fact, type Impact, type ImpactKey, type GameState, type Person, type Season, type TraitName, type Traits } from './types';
+import { IMPACT_KEYS, SEASONS, TRAITS, type Era, type Fact, type Impact, type ImpactKey, type GameState, type Person, type Season, type TraitName, type Traits } from './types';
 
 /** Everything a rule needs while a step is being worked out. `s` is a private copy. */
 export interface Ctx {
@@ -73,9 +73,22 @@ function defaultImpact(f: Fact): Impact | undefined {
   return undefined;
 }
 
+/** What the people call themselves as a whole: a tribe, then a village. */
+export const folk = (s: { era: Era }) => (s.era === 'village' ? 'village' : 'tribe');
+
+/**
+ * Wording for the era. Rules and content are written about "the tribe"; once it is a village
+ * the same sentences say so. Names of policies are left as they are.
+ */
+export function inEra(s: { era: Era }, text: string): string {
+  if (s.era !== 'village') return text;
+  return text.replace(/(?<!Closed )\b(t|T)ribe(s?)\b/g, (_, t: string, plural: string) => `${t === 'T' ? 'V' : 'v'}illage${plural}`);
+}
+
 export function fact(ctx: Ctx, f: Fact): void {
   const impact = f.impact ?? defaultImpact(f);
-  ctx.facts.push(impact ? { ...f, impact } : f);
+  const told = { ...f, text: inEra(ctx.s, f.text) };
+  ctx.facts.push(impact ? { ...told, impact } : told);
 }
 
 /** The measures an impact is counted in. Approval and fear are averages over free adults. */

@@ -38,6 +38,10 @@ people changes how it behaves through nature (inherited traits) and nurture (pol
   governance (`demand` in `src/content/governance.ts`). Raising one uses no randomness.
 - **For and against.** `feelingAboutChange` (`src/sim/policies.ts`): someone who clearly likes or dislikes what a
   change brings (by `DECIDED` or more) is for or against it; appetite for change only sways those with no strong view.
+- **Eras.** `state.era` is `tribe` until 150 people (`ERA_POPULATION`), then `village`; a village of 500
+  (`TOWN_POPULATION`) ends the game as a town. Nothing resets between eras. Rules and content are written
+  about "the tribe": `fact` rewords them for the era, and the interface does the same with `inEra` / `folk`.
+  Scripts stop when the tribe becomes a village unless told to go on (`npm run balance -- --town`).
 - **Content is data.** Policies, governance forms and events live in `src/content`.
 - Each turn is one quarter. Ages are stored in quarters.
 
