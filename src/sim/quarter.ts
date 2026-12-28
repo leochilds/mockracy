@@ -10,7 +10,7 @@ import { checkEndings, villageWays } from './endings';
 import { tendWealth } from './wealth';
 import { giveLargesse, heirOf } from './governing';
 import { foundNeighbours } from './neighbours';
-import { drawEvent } from './events';
+import { challenge, drawEvent } from './events';
 import { summarise } from './setup';
 import { driftNurture } from './traits';
 import { measured, person, type Ctx } from './util';
@@ -48,7 +48,8 @@ export function runQuarter(ctx: Ctx): void {
   // What the season has made of the tribe is settled before anything new arrives.
   refreshCombinations(ctx);
   demands(ctx);
-  drawEvent(ctx);
+  // A challenge in the open is the season's business: nothing else arrives with it.
+  if (!challenge(ctx)) drawEvent(ctx);
   checkEndings(ctx, true);
   s.history.push(summarise(s));
 }

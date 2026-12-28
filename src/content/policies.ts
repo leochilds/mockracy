@@ -397,6 +397,13 @@ export const POLICIES: PolicyDef[] = [
     cost: 22, requires: { minPop: 100, policies: ['council'] },
     effects: { authority: 1.5, authorityCap: 10, plots: -0.3, vote: 1 }, approval: { base: 8 },
   },
+  {
+    id: 'right_of_challenge', name: 'Right of challenge', category: 'Governance',
+    description: 'Each spring anyone strong enough may challenge the leader before the tribe. A leader who loses stands down and lives, and little authority is lost. Fewer plot, but a successful killing in the night then ends your government: it shows the agreement to be worth nothing.',
+    cost: 12, requires: { minPop: 35, governance: ['strongest'] },
+    effects: { ring: 1, plots: -0.3 }, nurture: { boldness: 4, aggression: 3 },
+    approval: { base: 2, byTrait: { boldness: 4, aggression: 3, cooperation: -3 } },
+  },
 
   // ---------------- Clans (a village's matter) ----------------
   {

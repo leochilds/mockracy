@@ -207,3 +207,38 @@ Then('an {string} fact about {string} or {string} was recorded along the way', f
 Then('a taboo would hold back {int}% of the violence of those who respect it', function (this: GameWorld, pct: number) {
   assert.equal(Math.round(tabooHold(this.state) * 100), pct);
 });
+
+Given('the tribe has the right of challenge', function (this: GameWorld) {
+  this.edit((s) => {
+    s.policies.push('right_of_challenge');
+  });
+});
+
+Given('the next season is spring', function (this: GameWorld) {
+  this.edit((s) => {
+    s.quarter = 3;
+  });
+});
+
+When('a rival steps into the ring', function (this: GameWorld) {
+  withCtx(this, (ctx) => {
+    const who = adults(ctx.s).find((p) => p.id !== ctx.s.leaderId && p.partnerId !== ctx.s.leaderId)!;
+    triggerEvent(ctx, 'ring', { who: who.id });
+  });
+});
+
+Then('the event {string} is waiting', function (this: GameWorld, id: string) {
+  assert.equal(this.state.pendingEvent?.id, id);
+});
+
+Then('the event {string} is not waiting', function (this: GameWorld, id: string) {
+  assert.notEqual(this.state.pendingEvent?.id, id);
+});
+
+Then('the old leader is still in the tribe', function (this: GameWorld) {
+  assert.ok(person(this.state, this.notes.leader));
+});
+
+Then('no challenge can come for {int} quarters', function (this: GameWorld, n: number) {
+  assert.equal(this.state.challengeRest - this.state.quarter, n);
+});

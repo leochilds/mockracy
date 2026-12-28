@@ -8,6 +8,7 @@ import { obeyChance, tabooHold, violenceChance } from './behaviour';
 import { FEUD, clanMembers, quarrels } from './clans';
 import { GAP_FELT, GAP_WIDE, holders, standing, topShare } from './wealth';
 import { conspirators } from './events';
+import { rightOfChallenge } from './politics';
 import { policyFeeling } from './politics';
 import { TRAITS, type CombinationDef, type GameState, type TraitName } from './types';
 import { adults, avg, clamp, eff, has, isAdult, members, slaves } from './util';
@@ -87,7 +88,8 @@ export function situations(s: GameState): Situation[] {
     },
     {
       id: 'plots', name: 'Plotting', level: level((plotChance / 0.35) * 100), people: plotters.map((p) => p.id),
-      text: plotters.length ? `${n(plotters.length, 'person is', 'people are')} aggressive, bold and unhappy enough to move against the leader. The chance of a move this season is about ${Math.round(plotChance * 100)}%.` : 'Nobody is both willing and unhappy enough to move against the leader.',
+      text: (plotters.length ? `${n(plotters.length, 'person is', 'people are')} aggressive, bold and unhappy enough to move against the leader. The chance of a move this season is about ${Math.round(plotChance * 100)}%.` : 'Nobody is both willing and unhappy enough to move against the leader.')
+        + (rightOfChallenge(s) ? ' Under the right of challenge, a killing in the night that succeeds ends your government.' : ''),
     },
     {
       id: 'sickness', name: 'Sickness', level: level(share(sick.length, s.people.length) * 2), people: sick.map((p) => p.id),

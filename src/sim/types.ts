@@ -193,6 +193,8 @@ export interface GameState {
   /** Average expressed traits at the start, for the "then and now" comparison. */
   baseline: Traits;
   lowApprovalStreak: number;
+  /** Under a right of challenge, nobody challenges the leader before this quarter. */
+  challengeRest: number;
   lastVoteQuarter: number;
   /** Share of people fed last quarter, 0 to 1. */
   lastFed: number;

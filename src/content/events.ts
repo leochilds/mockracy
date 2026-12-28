@@ -3,7 +3,7 @@ import { FEUD, badBlood, clanBlow, clanById, clanMembers, clanPeople, clansBySiz
 import { addNewcomer, arrivals, captives, die, wed } from '../sim/demography';
 import { neighbour, provoke, raider } from '../sim/neighbours';
 import { richerRival } from '../sim/governing';
-import { governanceOf, leaderKilled, seizeByStrength } from '../sim/politics';
+import { SETTLED, governanceOf, leaderKilled, rightOfChallenge, seizeByStrength, strength, yieldByStrength } from '../sim/politics';
 import type { GameState, Person } from '../sim/types';
 import { adults, avg, clamp, eff, expressed, fact, has, householdOf, isAdult, isSlave, members, person, removePeople, round1, season, slaves, years, type Ctx } from '../sim/util';
 
@@ -835,7 +835,7 @@ export const EVENTS: EventDef[] = [
     },
     choices: [
       {
-        label: 'Face them before the tribe', detail: 'Where the strongest rules, this is a fight to the death, and the winner rules. Otherwise the tribe decides by who it stands behind.',
+        label: 'Face them before the tribe', detail: 'Where the strongest rules, this is a fight to the death, and the winner rules; under a right of challenge the loser lives. Otherwise the tribe decides by who it stands behind.',
         apply(ctx, d) {
           const c = clanById(ctx.s, d.clan);
           if (c) c.sore = 0;
@@ -928,12 +928,14 @@ export const EVENTS: EventDef[] = [
     weight: () => 0, // raised by plots, never drawn at random
     choices: [
       {
-        label: 'Face them before the tribe', detail: 'Where the strongest rules, this is a fight to the death, and the winner rules. Otherwise the tribe decides by who it stands behind.',
+        label: 'Face them before the tribe', detail: 'Where the strongest rules, this is a fight to the death, and the winner rules; under a right of challenge the loser lives. Otherwise the tribe decides by who it stands behind.',
         apply(ctx, d) {
           const { s, rng } = ctx;
           const rival = person(s, d.who);
           const leader = person(s, s.leaderId);
           if (!rival || !leader) return result(ctx, 'challenger', 'The challenge came to nothing.', 'neutral');
+          // Where the tribe has agreed how a leader is challenged, even a malcontent is met that way.
+          if (rightOfChallenge(s)) return ringFight(ctx, rival);
           let win: boolean;
           if (governanceOf(s)?.byStrength) {
             const power = (p: Person) => expressed(p, 'aggression') + expressed(p, 'boldness') + p.health / 2 + rng.int(0, 60);
@@ -985,6 +987,46 @@ export const EVENTS: EventDef[] = [
           const rival = person(s, d.who);
           if (rival) rival.approval = clamp(rival.approval + 35);
           result(ctx, 'challenger', `${rival?.name ?? 'The challenger'} accepted gifts and a place of honour.`, 'neutral');
+        },
+      },
+    ],
+  },
+  {
+    id: 'ring', title: 'A challenge before the tribe', kind: 'power',
+    text: (s, d) => {
+      const rival = person(s, d.who);
+      const leader = person(s, s.leaderId);
+      if (!rival || !leader) return 'Someone means to challenge the leader.';
+      return `${rival.name} claims the right of challenge: they say they are the stronger, and will show it in front of everyone. Their strength is ${Math.round(strength(rival))} against the leader's ${Math.round(strength(leader))}; luck on the day is worth up to ${RING_LUCK}. Whoever wins, your government goes on.`;
+    },
+    weight: () => 0, // raised each spring under a right of challenge, never drawn at random
+    choices: [
+      {
+        label: 'Meet them', detail: 'The stronger usually wins. If the leader loses they stand down and live, and a fifth of your stored authority goes with them. If they win, nobody challenges for two years.',
+        apply(ctx, d) {
+          const rival = person(ctx.s, d.who);
+          if (!rival || !person(ctx.s, ctx.s.leaderId)) return result(ctx, 'ring', 'The challenge came to nothing.', 'neutral');
+          ringFight(ctx, rival);
+        },
+      },
+      {
+        label: 'Stand down', detail: 'The leader gives way without a fight and nobody is hurt. A fifth of your stored authority goes with them.',
+        apply(ctx, d) {
+          const rival = person(ctx.s, d.who);
+          if (!rival) return result(ctx, 'ring', 'The challenge came to nothing.', 'neutral');
+          yieldByStrength(ctx, rival, false);
+        },
+      },
+      {
+        label: 'Refuse the challenge', detail: 'Costs 8 authority. A leader who rules by strength and will not show it is feared less, and the challenger will not forgive it. They can ask again next spring.',
+        blocked: (s) => (s.authority < 8 ? 'Needs 8 authority.' : null),
+        apply(ctx, d) {
+          const { s } = ctx;
+          s.authority = round1(s.authority - 8);
+          dread(s, -8);
+          const rival = person(s, d.who);
+          if (rival) rival.approval = clamp(rival.approval - 30);
+          result(ctx, 'ring', `The leader would not meet ${rival?.name ?? 'the challenger'}. Everyone saw it.`, 'bad', rival ? [rival.id] : undefined);
         },
       },
     ],
@@ -1068,6 +1110,25 @@ export const EVENTS: EventDef[] = [
     ],
   },
 ];
+
+/** What luck is worth on the day of a challenge before the tribe: much less than in a brawl. */
+export const RING_LUCK = 20;
+
+/** A fight under the right of challenge. Nobody dies of it, and the tribe accepts whoever wins. */
+function ringFight(ctx: Ctx, rival: Person): void {
+  const { s, rng } = ctx;
+  const leader = person(s, s.leaderId)!;
+  const on = (p: Person) => strength(p) + rng.int(0, RING_LUCK);
+  if (on(leader) >= on(rival)) {
+    dread(s, 6);
+    rival.approval = clamp(rival.approval + 20);
+    rival.fear = clamp(rival.fear + 30);
+    rival.health = clamp(rival.health - 30);
+    s.challengeRest = s.quarter + SETTLED;
+    return result(ctx, 'ring', `The leader beat ${rival.name} in front of everyone. Nobody will challenge for two years.`, 'good', [rival.id]);
+  }
+  yieldByStrength(ctx, rival, true);
+}
 
 /** Two unmarried people, one from each of two feuding clans, who could be joined. With no clans named, the worst feud's. */
 function betrothed(s: GameState, a?: number, b?: number): [Person, Person] | null {

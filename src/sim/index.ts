@@ -9,7 +9,8 @@ export * from './governing';
 export * from './crafts';
 export * from './neighbours';
 export { enactBlocker, repealBlocker, enactBar, repealBar, policyCost, repealCost, baseCost, consent, feelingAboutChange, preference, DECIDED, CROSSED, clanConsent, clansAgainst, type Consent } from './policies';
-export { authorityIncome, authorityCap, authoritySources, type AuthoritySource, avgApproval, avgFear, approvalTarget, policyFeeling, fearTarget } from './politics';
+export { strength, rival, contender, rightOfChallenge, EDGE,
+  authorityIncome, authorityCap, authoritySources, type AuthoritySource, avgApproval, avgFear, approvalTarget, policyFeeling, fearTarget } from './politics';
 export { obeyChance, compliance, violenceChance, tabooHold, catchChance } from './behaviour';
 export { conspirators } from './events';
 export { ERA_POPULATION, TOWN_POPULATION } from './endings';
