@@ -17,6 +17,7 @@ const GROUP_NAME: Record<string, string> = {
   descent: 'How descent is counted',
   marriage: 'Whom people may marry',
   courts: 'Who judges',
+  craft_access: 'Who may take up a craft',
   inheritance: 'Who inherits',
   slavery: 'Who can be owned',
 };

@@ -12,6 +12,10 @@ let first: { s: GameState; n: number } | null = null;
 let asked: { s: GameState; n: number } | null = null;
 let large: { s: GameState; n: number } | null = null;
 let asking: { s: GameState; n: number } | null = null;
+function b0(): GameState {
+  if (!large) throw new Error('This game never became a large village.');
+  return (large as { s: GameState }).s;
+}
 game.actions.forEach((a, i) => {
   s = step(s, a);
   if (!asked && s.era === 'village' && s.phase === 'chooseGovernance') asked = { s, n: i + 1 };
@@ -19,6 +23,13 @@ game.actions.forEach((a, i) => {
   if (!asking && s.demand?.clan != null && s.phase === 'playing' && s.demand.due - s.quarter >= 3) asking = { s, n: i + 1 };
   if (!large && s.people.length >= 440 && s.phase === 'playing') large = { s, n: i + 1 };
 });
+// A village that keeps specialists: the large one, with the policy in force and two seasons played.
+let crafty = step({ ...b0(), policies: [...b0().policies.filter((x) => x !== 'full_time_crafters'), 'full_time_crafters', 'trade'].filter((x, i, l) => l.indexOf(x) === i), food: 3000 }, { type: 'EndQuarter' });
+for (let i = 0; i < 12 && crafty.phase !== 'playing'; i++) crafty = crafty.phase === 'event' ? step(crafty, { type: 'ResolveEvent', choice: 0 }) : crafty;
+crafty = step({ ...crafty, food: 3000 }, { type: 'EndQuarter' });
+for (let i = 0; i < 12 && crafty.phase === 'event'; i++) crafty = step(crafty, { type: 'ResolveEvent', choice: 0 });
+if (crafty.phase !== 'playing' || !crafty.people.some((p) => p.role === 'toolmaker')) throw new Error('The village with specialists did not come out as expected.');
+writeFileSync('tests/fixtures/village-crafts.json', saveGame({ seed: SEED, earlier: 0, base: crafty, actions: [], state: crafty }));
 if (!asking) throw new Error('No clan ever asked for anything in this game.');
 const c = asking as { s: GameState; n: number };
 writeFileSync('tests/fixtures/clan-asks.json', saveGame({ seed: SEED, earlier: c.n, base: c.s, actions: [], state: c.s }));

@@ -30,6 +30,8 @@ const MEASURES: Record<string, (s: GameState) => number> = {
   'pull on raiders': (s) => raidWeight({ ...s, quarter: 20 }),
   'work done': (s) => 1 - eff(s, 'slack'),
   violence: (s) => 1 + eff(s, 'violence'),
+  spoilage: (s) => 0.35 + eff(s, 'spoilage'),
+  'deaths from illness': (s) => 1 - eff(s, 'healing'),
 };
 
 const measure = (world: GameWorld, name: string) => {

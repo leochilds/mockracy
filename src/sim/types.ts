@@ -13,7 +13,7 @@ export type Traits = Record<TraitName, number>;
 
 export type Sex = 'f' | 'm';
 export type Standing = 'free' | 'newcomer' | 'slave';
-export type Role = 'child' | 'forage' | 'hunt' | 'fish' | 'farm' | 'herd' | 'craft' | 'guard' | 'elder';
+export type Role = 'child' | 'forage' | 'hunt' | 'fish' | 'farm' | 'herd' | 'craft' | 'guard' | 'elder' | 'toolmaker' | 'potter' | 'healer' | 'trader';
 /** A tribe is ruled by the eldest, a natural leader or the strongest; a village by the chief's line, a council of clan heads, or the giver of feasts. */
 export type GovernanceId = 'elder' | 'leader' | 'strongest' | 'chief' | 'council' | 'giver';
 export type Era = 'tribe' | 'village';
@@ -38,6 +38,9 @@ export interface Person {
   health: number;
   hunger: number;
   role: Role;
+  /** The specialist's craft they have learned, by practising it or at a parent's side; and how good they are at it, 0 to 100. */
+  craft: 'toolmaker' | 'potter' | 'healer' | 'trader' | null;
+  skill: number;
   lastBirthQuarter: number;
   /** True if the person joined from outside the tribe. */
   outsider: boolean;
@@ -128,6 +131,8 @@ export interface GameState {
   governance: GovernanceId | null;
   /** How the tribe was ruled before it became a village. */
   heritage: GovernanceId | null;
+  /** What the village's specialists amount to for every hundred people, measured when work is shared out. */
+  crafts: { tools: number; pots: number; healing: number; trade: number };
   /** Whether the last thing asked of the government was asked by a clan: the village as a whole is heard next. */
   askedByClan: boolean;
   /** Under the chief's line, the clan that rules. */

@@ -257,6 +257,11 @@ export const PEOPLE_LINKS: SocietyLink[] = [
 
 /** Links that only exist in a village, where there is wealth to hold. */
 export const WEALTH_LINKS: SocietyLink[] = [
+  { from: 'policy:full_time_crafters', to: 'situation:hunger', sign: -1, weight: 2, why: 'Toolmakers make all work give more, and potters keep the store from spoiling. They must be fed meanwhile.' },
+  { from: 'policy:full_time_crafters', to: 'situation:sickness', sign: -1, weight: 2, why: 'Healers keep the sick alive.' },
+  { from: 'policy:full_time_crafters', to: 'situation:gap', sign: 1, weight: 1, why: 'Specialists grow wealthy by their craft.' },
+  { from: 'policy:market_day', to: 'situation:gap', sign: 1, weight: 1, why: 'Traders and makers earn half as much again.' },
+  { from: 'policy:crafts_in_clan', to: 'situation:gap', sign: 1, weight: 2, why: 'A craft kept in one clan keeps its earnings there.' },
   knock('gap', 'discontent', 2, 'The poor think less of a government that lets a few hold everything.'),
   knock('gap', 'grievance', 1, 'The poorest clan holds the gap against you.'),
   knock('gap', 'defiance', 1, 'Where the gap is wide, the poor steal from the rich.'),

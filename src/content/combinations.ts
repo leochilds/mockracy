@@ -224,6 +224,17 @@ export const COMBINATIONS: CombinationDef[] = [
       { to: 'situation:discontent', sign: 1, weight: 2, why: 'A government that cannot keep the peace is blamed for the fighting.' },
     ],
   },
+  {
+    id: 'idle_mouths', name: 'Too many mouths that do not gather', tone: 'bad',
+    parts: [{ node: 'measure:idle', min: 30 }, { node: 'situation:hunger', min: 20 }],
+    text: 'A third of those who could work make, guard, heal or trade, and there is not enough to eat.',
+    does: 'Those who gather resent feeding those who do not: people think less of the government and hand over less.',
+    effects: { content: -4, generosity: -0.08 },
+    feeds: [
+      { to: 'situation:discontent', sign: 1, weight: 2, why: 'Hungry people count who is not in the fields.' },
+      { to: 'situation:hunger', sign: 1, weight: 1, why: 'Those who gather hand over less.' },
+    ],
+  },
 ];
 
 export const COMBINATION_BY_ID: Record<string, CombinationDef> = Object.fromEntries(COMBINATIONS.map((c) => [c.id, c]));

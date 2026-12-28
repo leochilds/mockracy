@@ -22,6 +22,8 @@ export function healthChange(s: GameState, p: Person): number {
   let change = p.hunger < 20 ? 4 : p.hunger > 30 ? -(p.hunger - 30) / 4 : 0;
   if (years(p) > 60) change -= 1.5;
   if (eff(s, 'fever') && (p.hunger > 30 || p.health < 60)) change -= 3;
+  // Someone who knows herbs and wounds gets the sick back on their feet.
+  if (p.health < 60 && eff(s, 'healing')) change += 5 * eff(s, 'healing');
   return change;
 }
 
@@ -55,6 +57,7 @@ export function deaths(ctx: Ctx): void {
     let hazard = baseHazard(y);
     let cause = y >= 55 ? 'old age' : y < 1 ? 'infancy' : 'illness';
     if (p.health < 40) hazard *= (1 + (40 - p.health) / 15) * (eff(s, 'fever') ? 1.5 : 1);
+    if (cause === 'illness') hazard *= 1 - eff(s, 'healing');
     if (p.hunger > 50) {
       hazard *= 1 + (p.hunger - 50) / 6;
       cause = 'hunger';

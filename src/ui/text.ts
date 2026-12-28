@@ -35,7 +35,7 @@ export const yearNumber = (s: GameState) => Math.floor(s.quarter / 4) + 1;
 export const when = (quarter: number) => `${['Spring', 'Summer', 'Autumn', 'Winter'][quarter % 4]}, year ${Math.floor(quarter / 4) + 1}`;
 
 export const ROLE_LABEL: Record<string, string> = {
-  child: 'Child', forage: 'Forager', hunt: 'Hunter', fish: 'Fisher', farm: 'Farmer', herd: 'Herder', craft: 'Maker', guard: 'Guard', elder: 'Elder',
+  child: 'Child', forage: 'Forager', hunt: 'Hunter', fish: 'Fisher', farm: 'Farmer', herd: 'Herder', craft: 'Maker', guard: 'Guard', elder: 'Elder', toolmaker: 'Toolmaker', potter: 'Potter', healer: 'Healer', trader: 'Trader',
 };
 
 /** Plain-language consequences of a policy, read from its data. */

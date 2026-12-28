@@ -65,6 +65,7 @@ if (process.argv[1]?.endsWith('balance.ts')) {
       }
       console.log(`  village governments: ${Object.entries(by).map(([k, v]) => `${k} ${JSON.stringify(v)}`).join('; ')}`);
     }
+    if (toTown) { const v = all.filter((g) => g.state.era === 'village'); const sp = v.map((g) => g.state.people.filter((p) => ['toolmaker', 'potter', 'healer', 'trader'].includes(p.role)).length); console.log(`  specialists at the end: median ${q(sp, 0.5)}, most ${Math.max(0, ...sp)}; villages keeping them: ${v.filter((g) => g.state.policies.includes('full_time_crafters')).length}/${v.length}; wealth gap at the end: median ${q(v.map((g) => g.state.wealth.gap), 0.5)}`); }
     if (toTown) { const v = all.filter((g) => g.state.era === "village"); console.log(`  became a village: ${v.length}/${games}; of those: ${JSON.stringify(v.reduce((o: Record<string, number>, g) => { const k = g.state.ending?.kind ?? "ongoing"; o[k] = (o[k] ?? 0) + 1; return o; }, {}))}`); }
     // Strengths and dangers: how many games each appeared in, and for what share of those games it held.
     const special: Record<string, { games: number; share: number }> = {};
