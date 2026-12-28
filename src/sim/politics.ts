@@ -2,6 +2,7 @@ import { GOVERNANCE } from '../content/governance';
 import { COMBINATION_BY_ID } from '../content/combinations';
 import { POLICY_BY_ID } from '../content/policies';
 import { clanOf } from './clans';
+import { envy, standing } from './wealth';
 import { TRAITS, type GameState, type GovernanceId, type Person } from './types';
 import { avg, clamp, eff, expressed, fact, has, isSlave, measured, members, person, removePeople, round1, years, type Ctx } from './util';
 
@@ -19,10 +20,12 @@ export function pickLeader(s: GameState, form: GovernanceId, except: number | nu
 export const governanceOf = (s: GameState) => (s.governance ? GOVERNANCE[s.governance] : null);
 
 /** How a person feels about one policy, given who they are. */
-export function policyFeeling(p: Person, policyId: string): number {
+export function policyFeeling(p: Person, policyId: string, s?: GameState): number {
   const a = POLICY_BY_ID[policyId]?.approval;
   if (!a) return 0;
   let v = a.base ?? 0;
+  // What a person owns shapes what they want, once some own much more than others.
+  if (a.byWealth && s) v += a.byWealth * standing(s, p);
   for (const t of TRAITS) v += ((a.byTrait?.[t] ?? 0) * (expressed(p, t) - 50)) / 50;
   return v;
 }
@@ -47,7 +50,9 @@ export function approvalTarget(s: GameState, p: Person, violenceRate: number): n
   if (s.governance === 'leader') target += 4 + (expressed(p, 'cooperation') - 50) * 0.1;
   if (s.governance === 'strongest') target += -10 + (expressed(p, 'conformity') - 50) * 0.15 - (expressed(p, 'boldness') - 50) * 0.15;
   target += p.hunger < 10 ? 6 : -p.hunger * 0.6;
-  for (const id of s.policies) target += policyFeeling(p, id);
+  for (const id of s.policies) target += policyFeeling(p, id, s);
+  // The poor hold a wide gap against whoever governs.
+  target -= envy(s, p);
   target -= Math.min(10, violenceRate * 100);
   if (p.outsider && has(s, 'welcome')) target += 5;
   // Strengths and dangers colour what people think: good years are credited, sieges and disorder blamed.

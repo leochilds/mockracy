@@ -1,7 +1,7 @@
 import { GOVERNANCE } from '../content/governance';
 import { POLICY_BY_ID } from '../content/policies';
 import { policyFeeling } from './politics';
-import type { GameState, Person, PolicyDef } from './types';
+import type { Era, GameState, Person, PolicyDef } from './types';
 import { release } from './bondage';
 import { clanMembers, wrong } from './clans';
 import { eff, expressed, fact, members, round1, slaves, type Ctx } from './util';
@@ -24,9 +24,9 @@ export interface Consent {
 export function preference(s: GameState, p: Person, id: string, kind: 'enact' | 'repeal'): number {
   const def = POLICY_BY_ID[id];
   const others = def.group ? Object.values(POLICY_BY_ID).filter((d) => d.group === def.group && d.id !== id) : [];
-  if (kind === 'enact') return policyFeeling(p, id) - others.filter((d) => s.policies.includes(d.id)).reduce((a, d) => a + policyFeeling(p, d.id), 0);
+  if (kind === 'enact') return policyFeeling(p, id, s) - others.filter((d) => s.policies.includes(d.id)).reduce((a, d) => a + policyFeeling(p, d.id, s), 0);
   const fallback = others.find((d) => d.initial);
-  return (fallback ? policyFeeling(p, fallback.id) : 0) - policyFeeling(p, id);
+  return (fallback ? policyFeeling(p, fallback.id, s) : 0) - policyFeeling(p, id, s);
 }
 
 /** A preference this strong settles the matter for a person, whatever their appetite for change. */
@@ -83,9 +83,10 @@ export function repealCost(s: GameState, def: PolicyDef): number {
   return Math.max(1, Math.round((baseCost(s, def) / 3) * consent(s, def.id, 'repeal').multiplier * appetiteForChange(s)));
 }
 
-function requirementsMet(def: PolicyDef, active: string[], population: number | null): string | null {
+function requirementsMet(def: PolicyDef, active: string[], population: number | null, era: Era | null = null): string | null {
   const r = def.requires;
   if (!r) return null;
+  if (era && r.era && r.era !== era && era === 'tribe') return 'This is a matter for a village, not a tribe.';
   if (population != null && r.minPop && population < r.minPop) return `Needs a population of ${r.minPop}.`;
   const missing = (r.policies ?? []).filter((id) => !active.includes(id));
   if (missing.length) return `Needs ${missing.map((id) => POLICY_BY_ID[id].name).join(' and ')}.`;
@@ -103,7 +104,7 @@ export function enactBar(s: GameState, id: string): string | null {
   const def = POLICY_BY_ID[id];
   if (!def) return 'Unknown policy.';
   if (s.policies.includes(id)) return 'Already in force.';
-  const unmet = requirementsMet(def, s.policies, s.people.length);
+  const unmet = requirementsMet(def, s.policies, s.people.length, s.era);
   if (unmet) return unmet;
   if (def.group) {
     const after = s.policies.filter((p) => POLICY_BY_ID[p].group !== def.group).concat(id);

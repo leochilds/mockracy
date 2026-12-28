@@ -5,6 +5,7 @@ import { GOVERNANCE } from '../content/governance';
 import { POLICY_BY_ID } from '../content/policies';
 import { obeyChance, tabooHold, violenceChance } from './behaviour';
 import { FEUD, clanMembers, quarrels } from './clans';
+import { GAP_FELT, GAP_WIDE, holders, standing, topShare } from './wealth';
 import { conspirators } from './events';
 import { policyFeeling } from './politics';
 import { TRAITS, type CombinationDef, type GameState, type TraitName } from './types';
@@ -114,6 +115,23 @@ export function situations(s: GameState): Situation[] {
         : 'The tribe holds no slaves.',
     },
     ...clanSituations(s),
+    ...wealthSituations(s),
+  ];
+}
+
+/** The gap between those who hold much and those who hold nothing. A tribe holds nothing to speak of. */
+function wealthSituations(s: GameState): Situation[] {
+  if (s.era !== 'village') return [];
+  const all = holders(s);
+  const poor = all.filter((p) => standing(s, p) <= -0.5);
+  const share = topShare(s);
+  return [
+    {
+      id: 'gap', name: 'Rich and poor', level: s.wealth.gap, people: s.wealth.gap >= GAP_FELT ? poor.map((p) => p.id) : [],
+      text: s.wealth.gap >= GAP_FELT
+        ? `The richest fifth hold ${share}% of everything that has been put by. ${n(poor.length, 'adult holds', 'adults hold')} little or nothing. Those with less than most think less of a government that lets it be so, and the poorest clan holds it against you. Past ${GAP_WIDE} the poor steal from the rich.`
+        : 'Nobody holds much more than anybody else.',
+    },
   ];
 }
 
@@ -154,7 +172,7 @@ const weightOf = (v: number, unit: number) => Math.max(1, Math.min(3, Math.round
 
 /** How the adults of this tribe feel about a policy: it depends on who they are. */
 export function policyFeelings(s: GameState, id: string): { like: number; dislike: number; average: number } {
-  const feelings = members(s).map((p) => policyFeeling(p, id));
+  const feelings = members(s).map((p) => policyFeeling(p, id, s));
   return { like: feelings.filter((f) => f >= 1).length, dislike: feelings.filter((f) => f <= -1).length, average: avg(feelings) };
 }
 
@@ -199,6 +217,8 @@ export function policyLinks(s: GameState, id: string): SocietyLink[] {
   if (e.roaming) link('situation:game', -1, 1, 'Moving on lets the land recover.');
   if (e.roaming) link('situation:land', 1, 1, 'Without fields or herds, most of the tribe forages.');
   if (e.crops || e.herds || e.fishing) link('situation:land', -1, 1, 'Fewer people have to forage.');
+  // What it does to the clans and to the gap between rich and poor, in a village.
+  if (s.era === 'village') out.push(...[...CLAN_LINKS, ...WEALTH_LINKS].filter((l) => l.from === from));
   return out;
 }
 
@@ -235,6 +255,26 @@ export const PEOPLE_LINKS: SocietyLink[] = [
   knock('game', 'hunger', 2, 'Hunters bring back less when game is scarce.'),
 ];
 
+/** Links that only exist in a village, where there is wealth to hold. */
+export const WEALTH_LINKS: SocietyLink[] = [
+  knock('gap', 'discontent', 2, 'The poor think less of a government that lets a few hold everything.'),
+  knock('gap', 'grievance', 1, 'The poorest clan holds the gap against you.'),
+  knock('gap', 'defiance', 1, 'Where the gap is wide, the poor steal from the rich.'),
+  { from: 'trait:conformity', to: 'situation:gap', sign: -1, weight: 1, why: 'People who accept how things are resent the gap less. It does not close it.' },
+  ...([
+    ['communal_pot', -1, 3, 'With everything shared, households have little left over to keep.'],
+    ['family_stores', 1, 3, 'Households keep most of what they produce, and some produce far more than others.'],
+    ['household_land', 1, 3, 'Households keep back much of what their land gives.'],
+    ['clan_land', 1, 1, 'Clans keep back part of what their land gives, and share it among their own.'],
+    ['inherit_eldest', 1, 2, 'Wealth passes whole to one child and gathers in a few hands.'],
+    ['inherit_village', -1, 2, 'Nobody is born rich: what the dead held goes to the common store.'],
+    ['inherit_clan', -1, 1, 'What the dead held is spread among their clan.'],
+    ['store_levy', -1, 2, 'Takes from those who hold most.'],
+    ['winter_gifts', -1, 2, 'Gives to those who hold least.'],
+    ['tribute', 1, 1, 'What is paid in tribute is the leader\u2019s to keep.'],
+  ] as [string, 1 | -1, number, string][]).map(([id, sign, weight, why]) => ({ from: `policy:${id}`, to: 'situation:gap', sign, weight, why })),
+];
+
 /** Links that only exist once there are clans. */
 export const CLAN_LINKS: SocietyLink[] = [
   knock('violence', 'feuds', 3, 'A blow struck across clans is a matter between the clans. A killing is a much greater one.'),
@@ -264,6 +304,7 @@ export function combinationLinks(def: CombinationDef): SocietyLink[] {
  * situations, and the strengths and dangers that hold.
  */
 export function societyLinks(s: GameState): SocietyLink[] {
-  const clans = s.clans.length ? CLAN_LINKS.filter((l) => !l.from.startsWith('policy:') || has(s, l.from.slice(7))) : [];
-  return [...s.policies.flatMap((id) => policyLinks(s, id)), ...PEOPLE_LINKS, ...clans, ...s.combinations.flatMap((id) => combinationLinks(COMBINATION_BY_ID[id]))];
+  const clans = s.clans.length ? CLAN_LINKS.filter((l) => !l.from.startsWith('policy:')) : [];
+  const wealth = s.era === 'village' ? WEALTH_LINKS.filter((l) => !l.from.startsWith('policy:')) : [];
+  return [...s.policies.flatMap((id) => policyLinks(s, id)), ...PEOPLE_LINKS, ...clans, ...wealth, ...s.combinations.flatMap((id) => combinationLinks(COMBINATION_BY_ID[id]))];
 }

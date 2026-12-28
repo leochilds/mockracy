@@ -1,5 +1,6 @@
 import { enslave, keepsSlaves } from './bondage';
-import { clanBlow, feudHeat, pickVictim, wrong } from './clans';
+import { clanBlow, feudHeat, pickVictim, stir, wrong } from './clans';
+import { GAP_WIDE, standing } from './wealth';
 import { captives, die, related } from './demography';
 import type { GameState, Person } from './types';
 import { adults, avg, clamp, eff, expressed, fact, has, isSlave, removePeople, season, years, type Ctx } from './util';
@@ -32,9 +33,9 @@ export function compliance(s: GameState): number {
  * Exile is for killers and for those caught a second time: casting out everyone who throws
  * a punch would empty the tribe.
  */
-function punish(ctx: Ctx, p: Person, offence: string, grave = false): boolean {
+function punish(ctx: Ctx, p: Person, offence: string, grave = false, caught = false): boolean {
   const { s, rng } = ctx;
-  if (p.id === s.leaderId || !rng.chance(catchChance(s))) return false;
+  if (p.id === s.leaderId || (!caught && !rng.chance(catchChance(s)))) return false;
   p.fear = clamp(p.fear + 12);
   p.approval = clamp(p.approval - 6);
   p.offences += 1;
@@ -114,6 +115,36 @@ function avenge(ctx: Ctx, killer: Person, victim: Person): boolean {
   return false;
 }
 
+/** Where a few hold nearly everything, those with nothing help themselves. */
+function stealFromRich(ctx: Ctx): void {
+  const { s, rng } = ctx;
+  if (s.wealth.gap < GAP_WIDE) return;
+  const grown = adults(s).filter((p) => !isSlave(p));
+  const rich = grown.filter((p) => standing(s, p) >= 0.8 && p.wealth >= 3);
+  if (!rich.length) return;
+  for (const p of grown) {
+    if (!s.people.includes(p) || standing(s, p) > -0.5 || expressed(p, 'cooperation') >= 45 || !rng.chance(0.02 * (s.wealth.gap / 50))) continue;
+    const victim = rng.pick(rich);
+    if (victim.id === p.id || victim.id === p.partnerId) continue;
+    const taken = Math.min(victim.wealth, rng.int(2, 5));
+    victim.wealth = Math.round((victim.wealth - taken) * 10) / 10;
+    p.wealth = Math.round((p.wealth + taken) * 10) / 10;
+    fact(ctx, { type: 'theft', ref: 'wealth', who: [p.id, victim.id], amount: taken, tone: 'bad', text: `${p.name} stole from ${victim.name}\u2019s household.` });
+    if (p.id === s.leaderId || !rng.chance(catchChance(s))) continue;
+    if (eff(s, 'repay')) {
+      const back = Math.min(p.wealth, taken * 2);
+      p.wealth = Math.round((p.wealth - back) * 10) / 10;
+      victim.wealth = Math.round((victim.wealth + back) * 10) / 10;
+      p.offences += 1;
+      fact(ctx, { type: 'punished', who: [p.id], ref: 'theft', tone: 'neutral', text: `${p.name} was caught and made to repay ${victim.name} ${back >= taken * 2 ? 'double' : 'what they could'}.` });
+      continue;
+    }
+    // Caught and punished: between two clans that is one more thing between them.
+    if (p.clan != null && victim.clan != null && p.clan !== victim.clan) stir(ctx, p.clan, victim.clan, 3);
+    punish(ctx, p, 'theft', false, true);
+  }
+}
+
 /** Fights and theft. Returns violent incidents per adult, which children learn from. */
 export function conflict(ctx: Ctx): number {
   const { s, rng } = ctx;
@@ -152,6 +183,8 @@ export function conflict(ctx: Ctx): number {
     fact(ctx, { type: 'theft', who: [p.id], tone: 'bad', impact: { food: -1 }, text: `${p.name} stole from the tribe's food.` });
     punish(ctx, p, 'theft');
   }
+
+  if (s.era === 'village') stealFromRich(ctx);
 
   if (has(s, 'raiding') && (season(s) === 'summer' || season(s) === 'autumn')) {
     const party = s.people.filter((p) => p.role === 'hunt' || p.role === 'guard');

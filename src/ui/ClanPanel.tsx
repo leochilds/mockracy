@@ -35,6 +35,7 @@ export function ClanPanel({ state, focus, onFocus, onSelect }: Props) {
             <th scope="col" className="num">People</th>
             <th scope="col">Speaks for it</th>
             <th scope="col" className="num">Approval</th>
+            <th scope="col" className="num">Wealth each</th>
             <th scope="col">Grievance</th>
           </tr>
         </thead>
@@ -51,6 +52,7 @@ export function ClanPanel({ state, focus, onFocus, onSelect }: Props) {
                 <td className="num">{clanPeople(state, c.id).length}</td>
                 <td>{head ? <button type="button" className="link" onClick={() => onSelect(head.id)}>{head.name}</button> : 'Nobody yet'}</td>
                 <td className="num">{Math.round(avg(grown.map((p) => p.approval)))}</td>
+                <td className="num">{(Math.round(avg(grown.map((p) => p.wealth)) * 10) / 10).toFixed(1)}</td>
                 <td>
                   {meter(c.grievance, 'Grievance', c.grievance >= AGGRIEVED ? 'clan-meter-bad' : 'clan-meter-fill')}
                   <span className="clan-value">{Math.round(c.grievance)}</span>

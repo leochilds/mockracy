@@ -39,6 +39,7 @@ export function adoptState(state: GameState): GameState {
   s.refused ??= {};
   s.clans ??= [];
   s.feuds ??= {};
+  s.wealth ??= { gap: 0, mean: 0 };
   if (!s.era) {
     // Reaching 150 people used to end the game. Such a game is a village now, and can be carried on.
     const outgrew = s.ending?.kind === 'era_complete';
@@ -52,6 +53,7 @@ export function adoptState(state: GameState): GameState {
     p.status ??= 'free';
     p.boundSince ??= -1;
     if (p.clan === undefined) p.clan = null;
+    p.wealth ??= 0;
   }
   return s;
 }

@@ -1,6 +1,7 @@
 import { foundClans } from './clans';
 import { avgApproval, avgFear } from './politics';
-import type { Ending } from './types';
+import { POLICIES, POLICY_BY_ID } from '../content/policies';
+import type { Ending, GameState } from './types';
 import { expressed, fact, has, members, type Ctx } from './util';
 
 /** A tribe this large has become a village. */
@@ -23,6 +24,14 @@ export function holdVote(ctx: Ctx): number {
   return share;
 }
 
+/** The ways a village starts with: the defaults of choices a tribe never had to make. */
+export function villageWays(s: GameState): void {
+  for (const def of POLICIES) {
+    if (!def.initial || def.requires?.era !== 'village') continue;
+    if (!s.policies.some((id) => POLICY_BY_ID[id].group === def.group)) s.policies.push(def.id);
+  }
+}
+
 /** The tribe has outgrown itself. Nothing ends: the same people and the same government go on as a village. */
 export function becomeVillage(ctx: Ctx): void {
   const { s } = ctx;
@@ -32,6 +41,7 @@ export function becomeVillage(ctx: Ctx): void {
     text: `${settled ? 'The tribe has become a village' : 'The tribe has become a people on the move'}: too many for everyone to know everyone, or for custom alone to hold them together. A new era begins.`,
   });
   s.era = 'village';
+  villageWays(s);
   foundClans(ctx);
 }
 

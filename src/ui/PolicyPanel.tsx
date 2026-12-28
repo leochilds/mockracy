@@ -13,6 +13,8 @@ const GROUP_NAME: Record<string, string> = {
   justice: 'How wrongs are settled',
   outsiders: 'How strangers are met',
   membership: 'How strangers become members',
+  land: 'Who holds the land',
+  inheritance: 'Who inherits',
   slavery: 'Who can be owned',
 };
 
@@ -114,7 +116,8 @@ export function PolicyPanel({ state, game, onTrace }: { state: GameState; game: 
 
   // Policies that exclude each other are one choice with several options.
   const rows: { key: string; options: PolicyDef[] }[] = [];
-  for (const def of POLICIES.filter((p) => p.category === category)) {
+  // What only a village decides is not shown to a tribe.
+  for (const def of POLICIES.filter((p) => p.category === category && (!p.requires?.era || p.requires.era === state.era))) {
     const row = def.group ? rows.find((r) => r.key === def.group) : undefined;
     if (row) row.options.push(def);
     else rows.push({ key: def.group ?? def.id, options: [def] });

@@ -102,7 +102,7 @@ export const POLICIES: PolicyDef[] = [
     description: 'All food goes to the tribe and is shared equally. Nobody starves alone, but hard workers gain nothing.',
     cost: 10,
     effects: { share: 1 }, nurture: { cooperation: 10, industry: -5 },
-    approval: { byTrait: { cooperation: 8, industry: -5, aggression: -3 } },
+    approval: { byWealth: -6, byTrait: { cooperation: 8, industry: -5, aggression: -3 } },
   },
   {
     id: 'hunters_share', name: 'First share to the provider', category: 'Sharing and property', group: 'sharing', law: true,
@@ -116,13 +116,76 @@ export const POLICIES: PolicyDef[] = [
     description: 'Each family keeps what it produces and gives a little to the tribe. Rewards effort, leaves the weak exposed.',
     cost: 8,
     effects: { share: 0.25 }, nurture: { industry: 8, cooperation: -8 },
-    approval: { byTrait: { industry: 6, cooperation: -6 } },
+    approval: { byWealth: 4, byTrait: { industry: 6, cooperation: -6 } },
   },
   {
     id: 'tribute', name: 'Tribute to the leader', category: 'Sharing and property', law: true,
     description: 'A tenth of all food goes to the leader, who uses it to reward loyalty. More authority, less goodwill.',
     cost: 9, requires: { minPop: 40 },
     effects: { tribute: 0.1, authority: 1.5 }, fear: 3, approval: { base: -6 },
+  },
+
+  // Land and inheritance: who holds what, once there is something to hold. Matters for a village.
+  {
+    id: 'common_land', name: 'Land held in common', category: 'Sharing and property', group: 'land', initial: true,
+    description: 'The fields and the herds belong to everyone. Nobody grows rich on them, and nobody tends them as their own.',
+    cost: 10, requires: { era: 'village' },
+    approval: { byWealth: -3, byTrait: { cooperation: 3 } },
+  },
+  {
+    id: 'clan_land', name: 'Each clan holds its land', category: 'Sharing and property', group: 'land',
+    description: 'Fields and herds belong to the clans. Each keeps back part of what it grows and shares it among its own. Clans with good land and many hands pull ahead of the others.',
+    cost: 12, requires: { era: 'village' },
+    effects: { cropYield: 0.1, landKeep: 0.25, clanLand: 1 }, nurture: { conformity: 3 },
+    approval: { byTrait: { conformity: 3, curiosity: -2 } },
+  },
+  {
+    id: 'household_land', name: 'Each household holds its land', category: 'Sharing and property', group: 'land',
+    description: 'Every household works its own fields and keeps much of what they give. People work hardest for themselves, and the gap between rich and poor grows fastest.',
+    cost: 14, requires: { era: 'village' },
+    effects: { cropYield: 0.2, landKeep: 0.45 }, nurture: { industry: 6, cooperation: -6 },
+    approval: { byWealth: 6, byTrait: { industry: 5, cooperation: -5 } },
+  },
+  {
+    id: 'inherit_children', name: 'Children inherit equally', category: 'Sharing and property', group: 'inheritance', initial: true,
+    description: 'What the dead held is split among their children. Wealth thins out with every generation.',
+    cost: 8, requires: { era: 'village' },
+  },
+  {
+    id: 'inherit_eldest', name: 'The eldest inherits', category: 'Sharing and property', group: 'inheritance',
+    description: 'One child takes everything. Wealth stays whole and gathers in a few hands; younger children start with nothing.',
+    cost: 8, requires: { era: 'village' },
+    approval: { byWealth: 3, byTrait: { conformity: 3, cooperation: -2 } },
+  },
+  {
+    id: 'inherit_clan', name: 'The clan inherits', category: 'Sharing and property', group: 'inheritance',
+    description: 'What the dead held is shared out among their clan. Evens things out within a clan, not between clans.',
+    cost: 8, requires: { era: 'village' },
+    approval: { byWealth: -2, byTrait: { conformity: 4 } },
+  },
+  {
+    id: 'inherit_village', name: 'The village inherits', category: 'Sharing and property', group: 'inheritance',
+    description: 'What the dead held goes to the common store. Nobody is born rich, and nobody can provide for their children.',
+    cost: 12, requires: { era: 'village' },
+    approval: { base: -2, byWealth: -8, byTrait: { cooperation: 4 } },
+  },
+  {
+    id: 'store_levy', name: 'Levy on full stores', category: 'Sharing and property',
+    description: 'Each season a tenth of what a household holds beyond the ordinary is taken for the common store. Those who hold most pay, and resent it.',
+    cost: 12, requires: { era: 'village' },
+    effects: { levy: 0.1, authority: 0.5 }, approval: { base: -1, byWealth: -7 },
+  },
+  {
+    id: 'winter_gifts', name: 'Winter gifts to those with least', category: 'Sharing and property',
+    description: 'Every winter the common store gives food to the quarter of people who hold least. Costs food, narrows the gap.',
+    cost: 8, requires: { era: 'village' },
+    effects: { gifts: 1 }, approval: { base: 2, byWealth: -3, byTrait: { cooperation: 4 } },
+  },
+  {
+    id: 'theft_repaid', name: 'Thieves repay double', category: 'Sharing and property',
+    description: 'Someone caught stealing from another household pays back twice what they took, and the matter ends there. Without it a thief is punished, and a theft across clans makes bad blood.',
+    cost: 6, requires: { era: 'village' },
+    effects: { repay: 1 }, approval: { base: 1, byWealth: 2 },
   },
 
   // ---- Law ----

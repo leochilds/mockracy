@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { GOVERNANCE } from '../content/governance';
-import { AGGRIEVED, ERA_POPULATION, FEUD, TOWN_POPULATION, folk, inEra, quarrels, authorityCap, authorityIncome, authoritySources, avgApproval, avgFear, conspirators, has, person, policyFeeling, restless, situations, visibleCombinations, type GameState } from '../sim';
+import { AGGRIEVED, GAP_WIDE, isAdult, standing, ERA_POPULATION, FEUD, TOWN_POPULATION, folk, inEra, quarrels, authorityCap, authorityIncome, authoritySources, avgApproval, avgFear, conspirators, has, person, policyFeeling, restless, situations, visibleCombinations, type GameState } from '../sim';
 import { HistoryChart, TraitChart } from './Charts';
 import { DemandCard } from './DemandCard';
 import { EndScreen } from './EndScreen';
@@ -73,6 +73,7 @@ function watchList(s: GameState): string[] {
   if (s.enmity >= 40) out.push(`The neighbours have reason to hate the ${folk(s)} (enmity ${Math.round(s.enmity)} of 100). Expect raiders more often, and more of them.`);
   for (const q of quarrels(s).filter((x) => x.level >= FEUD)) out.push(`There is a feud between ${q.a.name} and ${q.b.name} (bad blood ${Math.round(q.level)} of 100). Their people seek each other out, and every killing deepens it.`);
   for (const c of s.clans.filter((x) => x.grievance >= AGGRIEVED)) out.push(`${c.name} hold a grievance against your government (${Math.round(c.grievance)} of 100)${c.wrongs[0] ? `: ${c.wrongs[0].text}` : ''}. Every member of the clan thinks less of you for it.`);
+  if (s.wealth.gap >= GAP_WIDE) out.push(`A few hold most of what has been put by (gap ${s.wealth.gap} of 100). The poor think less of you for it and have begun to steal from the rich.`);
   if (s.game < 35) out.push('Game is getting scarce. Hunters are bringing back less.');
   if (s.lastFed < 0.9) out.push(`The ${folk(s)} is not getting enough to eat. Hungry people stop having children, break laws and leave.`);
   if (has(s, 'roaming') && s.people.length > 50) out.push('The land cannot feed many more foragers. A roaming people this size needs another way to eat.');
@@ -83,14 +84,29 @@ const FEELING_COLOURS = ['#f47230', '#f9b996', '#efefef', '#84b9f3', '#257de0'];
 const FEELING_BANDS = ['Strongly against', 'Against', 'Indifferent', 'For', 'Strongly for'];
 const feelingBand = (f: number) => (f <= -4 ? 0 : f <= -1 ? 1 : f < 1 ? 2 : f < 4 ? 3 : 4);
 
+const WEALTH_COLOURS = ['#f6efdc', '#e6d29a', '#cfae55', '#a5822b', '#6f5413'];
+const WEALTH_BANDS = ['Nothing or nearly', 'Less than most', 'About average', 'More than most', 'Twice the average or more'];
+const wealthBand = (at: number) => (at <= -0.6 ? 0 : at <= -0.2 ? 1 : at < 0.2 ? 2 : at < 0.8 ? 3 : 4);
+
+/** Shade the village by what each person holds, against the average. */
+function wealthShade(state: GameState): Shade {
+  return {
+    label: 'Wealth',
+    colours: WEALTH_COLOURS,
+    bands: WEALTH_BANDS,
+    band: (p) => wealthBand(standing(state, p)),
+    describe: (p) => `${WEALTH_BANDS[wealthBand(standing(state, p))]} (holds ${Math.round((isAdult(p) ? p.wealth : 0) * 10) / 10})`,
+  };
+}
+
 /** Shade the tribe by how each person feels about one policy. */
-function feelingShade(id: string): Shade {
+function feelingShade(id: string, state: GameState): Shade {
   return {
     label: `Feeling about ${POLICY_BY_ID[id].name.toLowerCase()}`,
     colours: FEELING_COLOURS,
     bands: FEELING_BANDS,
-    band: (p) => feelingBand(policyFeeling(p, id)),
-    describe: (p) => FEELING_BANDS[feelingBand(policyFeeling(p, id))],
+    band: (p) => feelingBand(policyFeeling(p, id, state)),
+    describe: (p) => FEELING_BANDS[feelingBand(policyFeeling(p, id, state))],
   };
 }
 
@@ -123,7 +139,8 @@ export function Dashboard({ game }: { game: GameApi }) {
   const [clanPick, setClanFocus] = useState<number | null>(null);
   const clanFocus = state.clans.some((c) => c.id === clanPick) ? clanPick : null;
   const highlight = clanFocus != null ? new Set(state.people.filter((p) => p.clan === clanFocus).map((p) => p.id)) : involved?.length ? new Set(involved) : undefined;
-  const shade = node?.startsWith('policy:') ? feelingShade(node.slice(7)) : undefined;
+  const [byWealth, setByWealth] = useState(false);
+  const shade = node?.startsWith('policy:') ? feelingShade(node.slice(7), state) : byWealth && village ? wealthShade(state) : undefined;
   // The report opens by itself once a season (and any event it raised) is settled, and stays shut once dismissed.
   const [readAt, setReadAt] = useState(game.at);
   const [reopened, setReopened] = useState(false);
@@ -177,8 +194,16 @@ export function Dashboard({ game }: { game: GameApi }) {
               <h2>The {folk(state)}</h2>
               <label className="select">
                 Shade by
-                <select value={shade ? '' : lens} onChange={(e) => (setLens(e.target.value as Lens), node?.startsWith('policy:') && setPicked(null))}>
-                  {shade && <option value="">{shade.label}</option>}
+                <select
+                  value={shade ? (shade.label === 'Wealth' ? 'wealth' : '') : lens}
+                  onChange={(e) => {
+                    if (node?.startsWith('policy:')) setPicked(null);
+                    setByWealth(e.target.value === 'wealth');
+                    if (e.target.value !== 'wealth') setLens(e.target.value as Lens);
+                  }}
+                >
+                  {shade && shade.label !== 'Wealth' && <option value="">{shade.label}</option>}
+                  {village && <option value="wealth">Wealth</option>}
                   {LENSES.map((l) => (
                     <option key={l.id} value={l.id}>{l.label}</option>
                   ))}

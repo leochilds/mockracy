@@ -6,7 +6,8 @@ import { agePeople, births, deaths, migration, pairUp, updateHealth } from './de
 import { assignRoles, distribute, produce } from './economy';
 import { collectAuthority, succession, updateOpinion } from './politics';
 import { demands } from './demands';
-import { checkEndings } from './endings';
+import { checkEndings, villageWays } from './endings';
+import { tendWealth } from './wealth';
 import { drawEvent } from './events';
 import { summarise } from './setup';
 import { driftNurture } from './traits';
@@ -15,6 +16,8 @@ import { measured, type Ctx } from './util';
 /** Everything that happens when the player ends a quarter, in order. */
 export function runQuarter(ctx: Ctx): void {
   const { s } = ctx;
+  // A village from before villages had ways of their own.
+  if (s.era === 'village') villageWays(s);
   assignRoles(ctx);
   distribute(ctx, produce(ctx));
   const violenceRate = conflict(ctx);
@@ -27,6 +30,7 @@ export function runQuarter(ctx: Ctx): void {
   earnFreedom(ctx);
   trials(ctx);
   coolEnmity(s);
+  tendWealth(ctx);
   tendClans(ctx);
   driftNurture(s, { violenceRate });
   updateOpinion(ctx, violenceRate);
