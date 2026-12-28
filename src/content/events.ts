@@ -1,7 +1,8 @@
 import { dependants, keepsSlaves, release, restless, slaveStrength } from '../sim/bondage';
 import { FEUD, badBlood, clanBlow, clanById, clanMembers, quarrels, soothe, stir, wrong } from '../sim/clans';
 import { arrivals, captives, die, wed } from '../sim/demography';
-import { leaderKilled, seizeByStrength } from '../sim/politics';
+import { richerRival } from '../sim/governing';
+import { governanceOf, leaderKilled, seizeByStrength } from '../sim/politics';
 import type { GameState, Person } from '../sim/types';
 import { adults, avg, clamp, eff, expressed, fact, has, householdOf, isAdult, isSlave, members, person, removePeople, round1, season, slaves, years, type Ctx } from '../sim/util';
 
@@ -30,6 +31,8 @@ export interface EventDef {
 }
 
 // ---- helpers ----
+/** What it takes from the common store to feed everyone well once. */
+const feastCost = (s: GameState) => Math.ceil(s.people.length * 0.3);
 const result = (ctx: Ctx, ref: string, text: string, tone: 'good' | 'bad' | 'neutral' = 'neutral', who?: number[]) =>
   fact(ctx, { type: 'event_result', ref, text, tone, who });
 
@@ -642,32 +645,81 @@ export const EVENTS: EventDef[] = [
 
   // ---------------- Power ----------------
   {
+    id: 'rival_giver', title: 'A more open hand', kind: 'power',
+    text: (s, d) => {
+      const rival = person(s, d.who);
+      return `${rival?.name ?? 'Someone'} holds more than the leader does now, and has begun feeding people at their own door. Your household has given ${Math.round(s.largesse * 100)}% of what was looked for of late. People are saying the tribe should eat at ${rival?.name ?? 'their'}'s table.`;
+    },
+    weight: (s) => (richerRival(s) ? 6 : 0),
+    setup: (ctx) => ({ who: richerRival(ctx.s)!.id }),
+    choices: [
+      {
+        label: 'Answer with a feast from the common store', detail: 'Costs food from the common store: enough for everyone to eat well once. Everyone eats at your table, and the talk stops for now.',
+        blocked: (s) => (s.food < feastCost(s) ? `Needs ${feastCost(s)} food in the common store.` : null),
+        apply(ctx, d) {
+          const { s } = ctx;
+          s.food = round1(s.food - feastCost(s));
+          s.largesse = Math.max(s.largesse, 0.8);
+          mood(s, 3);
+          const rival = person(s, d.who);
+          return result(ctx, 'rival_giver', `The common store fed everyone in the leader's name${rival ? `, and ${rival.name} was among the guests` : ''}. It bought a season or two.`, 'good', rival ? [rival.id] : []);
+        },
+      },
+      {
+        label: 'Step aside for them', detail: 'They lead in the same way, with more to give. The government goes on; a third of your stored authority does not.',
+        apply(ctx, d) {
+          const { s } = ctx;
+          const rival = person(s, d.who);
+          if (!rival) return result(ctx, 'rival_giver', 'It came to nothing.', 'neutral');
+          s.leaderId = rival.id;
+          s.authority = round1(s.authority * (2 / 3));
+          s.largesse = 0.5;
+          s.lowApprovalStreak = 0;
+          mood(s, 2);
+          fact(ctx, { type: 'succession', who: [rival.id], ref: 'out_given', tone: 'neutral', text: `${rival.name} now leads, having more to give. The old leader's household eats at their table like everyone else.` });
+        },
+      },
+      {
+        label: 'Refuse, and give nothing more', detail: 'You keep your place and lose face: people think less of you, and 5 authority goes with it.',
+        apply(ctx, d) {
+          const { s } = ctx;
+          mood(s, -5);
+          s.authority = round1(Math.max(0, s.authority - 5));
+          const rival = person(s, d.who);
+          if (rival) rival.approval = clamp(rival.approval - 20);
+          return result(ctx, 'rival_giver', `The leader kept their place and gave nothing. ${rival?.name ?? 'The rival'} goes on feeding people at their own door.`, 'bad', rival ? [rival.id] : []);
+        },
+      },
+    ],
+  },
+
+  {
     id: 'challenger', title: 'A challenger', kind: 'power',
     text: (s, d) => `${person(s, d.who)?.name ?? 'Someone'} says the tribe is badly led and that they should lead it. ${Math.round(support(s) * 100)}% of adults stand with you.`,
     weight: () => 0, // raised by plots, never drawn at random
     choices: [
       {
-        label: 'Face them before the tribe', detail: 'Under the strongest, this is a fight to the death, and the winner rules. Otherwise the tribe decides by who it stands behind.',
+        label: 'Face them before the tribe', detail: 'Where the strongest rules, this is a fight to the death, and the winner rules. Otherwise the tribe decides by who it stands behind.',
         apply(ctx, d) {
           const { s, rng } = ctx;
           const rival = person(s, d.who);
           const leader = person(s, s.leaderId);
           if (!rival || !leader) return result(ctx, 'challenger', 'The challenge came to nothing.', 'neutral');
           let win: boolean;
-          if (s.governance === 'strongest') {
+          if (governanceOf(s)?.byStrength) {
             const power = (p: Person) => expressed(p, 'aggression') + expressed(p, 'boldness') + p.health / 2 + rng.int(0, 60);
             win = power(leader) >= power(rival);
           } else {
             win = rng.chance(0.15 + support(s) * 0.85);
           }
           if (win) {
-            dread(s, s.governance === 'strongest' ? 10 : 3);
+            dread(s, governanceOf(s)?.byStrength ? 10 : 3);
             mood(s, 3);
             rival.approval = clamp(rival.approval + 20);
             rival.fear = clamp(rival.fear + 30);
             return result(ctx, 'challenger', `${rival.name} was faced down in front of everyone and has gone quiet.`, 'good', [rival.id]);
           }
-          if (s.governance === 'strongest') {
+          if (governanceOf(s)?.byStrength) {
             result(ctx, 'challenger', `${rival.name} beat the leader in front of everyone.`, 'bad', [rival.id]);
             return seizeByStrength(ctx, rival, `was killed by ${rival.name} in the fight for the tribe`);
           }

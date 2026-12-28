@@ -5,6 +5,7 @@ export { replay, finalState, exportPlaythrough, importPlaythrough } from './repl
 export * from './util';
 export * from './clans';
 export * from './wealth';
+export * from './governing';
 export { enactBlocker, repealBlocker, enactBar, repealBar, policyCost, repealCost, baseCost, consent, feelingAboutChange, preference, DECIDED, CROSSED, clanConsent, clansAgainst, type Consent } from './policies';
 export { authorityIncome, authorityCap, authoritySources, type AuthoritySource, avgApproval, avgFear, approvalTarget, policyFeeling, fearTarget } from './politics';
 export { obeyChance, compliance, violenceChance, tabooHold, catchChance } from './behaviour';

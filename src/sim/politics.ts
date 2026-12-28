@@ -1,7 +1,8 @@
 import { GOVERNANCE } from '../content/governance';
 import { COMBINATION_BY_ID } from '../content/combinations';
 import { POLICY_BY_ID } from '../content/policies';
-import { clanOf } from './clans';
+import { clanOf, wrong } from './clans';
+import { WITHHELD, contentClans, councilSupport, heirOf, pickVillageLeader } from './governing';
 import { envy, standing } from './wealth';
 import { TRAITS, type GameState, type GovernanceId, type Person } from './types';
 import { avg, clamp, eff, expressed, fact, has, isSlave, measured, members, person, removePeople, round1, years, type Ctx } from './util';
@@ -11,6 +12,7 @@ export function pickLeader(s: GameState, form: GovernanceId, except: number | nu
   const grown = members(s).filter((p) => p.id !== except);
   if (!grown.length) return undefined;
   const best = (score: (p: Person) => number) => grown.reduce((a, b) => (score(b) > score(a) ? b : a));
+  if (GOVERNANCE[form].era === 'village') return pickVillageLeader(s, form, except);
   if (form === 'elder') return best((p) => p.age);
   const prime = (p: Person) => (years(p) >= 18 && years(p) <= 50 ? 0 : -40);
   if (form === 'leader') return best((p) => expressed(p, 'cooperation') + expressed(p, 'boldness') + expressed(p, 'curiosity') + prime(p));
@@ -34,6 +36,10 @@ export function policyFeeling(p: Person, policyId: string, s?: GameState): numbe
 export const GRIEVANCE_WEIGHT = 0.25;
 /** What it is worth to a person that one of their own kin leads. */
 export const RULING_CLAN = 4;
+/** What it costs the chief's line with everyone who is not of it. */
+export const NOT_OURS = 3;
+/** The approval between a giver who gives all that is looked for and one who gives nothing. */
+export const GIVING = 14;
 
 /** The approval a person is drifting toward. Opinion follows temperament, food and policy. */
 export function approvalTarget(s: GameState, p: Person, violenceRate: number): number {
@@ -46,9 +52,15 @@ export function approvalTarget(s: GameState, p: Person, violenceRate: number): n
   let target = 50;
   // Someone kept waiting for a place thinks less of the tribe that keeps them waiting.
   if (p.status === 'newcomer') target -= eff(s, 'bornOnly') ? 12 : 5;
-  if (s.governance === 'elder') target += (expressed(p, 'conformity') - 50) * 0.25;
-  if (s.governance === 'leader') target += 4 + (expressed(p, 'cooperation') - 50) * 0.1;
-  if (s.governance === 'strongest') target += -10 + (expressed(p, 'conformity') - 50) * 0.15 - (expressed(p, 'boldness') - 50) * 0.15;
+  // What they make of being ruled this way at all.
+  const gov = governanceOf(s);
+  if (gov) {
+    let temper = gov.temper.base;
+    for (const t of TRAITS) if (gov.temper.byTrait[t]) temper += (expressed(p, t) - 50) * gov.temper.byTrait[t]!;
+    target += temper;
+  }
+  // A giver is thought of as they give.
+  if (s.governance === 'giver') target += (s.largesse - 0.5) * GIVING;
   target += p.hunger < 10 ? 6 : -p.hunger * 0.6;
   for (const id of s.policies) target += policyFeeling(p, id, s);
   // The poor hold a wide gap against whoever governs.
@@ -62,6 +74,8 @@ export function approvalTarget(s: GameState, p: Person, violenceRate: number): n
   if (clan) {
     target -= clan.grievance * GRIEVANCE_WEIGHT;
     if (person(s, s.leaderId)?.clan === clan.id) target += RULING_CLAN;
+    // Where one clan rules by right, the others feel it.
+    else if (s.governance === 'chief') target -= NOT_OURS;
   }
   return clamp(target);
 }
@@ -118,6 +132,22 @@ export function authoritySources(s: GameState): AuthoritySource[] {
     out.push({ label: 'Being the strongest', amount: 2, detail: 'Fixed.' });
     out.push({ label: 'The tribe\'s fear', amount: round1((fear / 100) * 8), detail: `Average fear is ${Math.round(fear)}. Every 10 points is worth about 0.8. Fear comes from guards, judgement and punishment, and fades without them.` });
   }
+  if (s.governance === 'chief') {
+    const conformity = avg(grown.map((p) => expressed(p, 'conformity')));
+    const line = grown.filter((p) => p.clan != null && p.clan === s.rulingClan).length;
+    const share = grown.length ? line / grown.length : 0;
+    out.push({ label: 'The chief\u2019s line', amount: 1.5, detail: 'Fixed.' });
+    out.push({ label: 'The numbers of the ruling clan', amount: round1(Math.min(4, share * 10)), detail: `${line} of ${grown.length} members are of the ruling clan. Every tenth of the tribe is worth 1, up to 4. Kin who marry in or are adopted add to it.` });
+    out.push({ label: 'A tribe that follows custom', amount: round1((conformity / 100) * 3), detail: `Average conformity is ${Math.round(conformity)}. Every 10 points is worth about 0.3.` });
+  }
+  if (s.governance === 'council') {
+    out.push({ label: 'The council sitting', amount: 1, detail: 'Fixed.' });
+    out.push({ label: 'Clans that are content', amount: round1(councilSupport(s) * 6), detail: `${contentClans(s)} of ${s.clans.length} clans are content. Each gives less the more it holds against you, and nothing once its grievance reaches ${WITHHELD}.` });
+  }
+  if (s.governance === 'giver') {
+    out.push({ label: 'Being the one who gives', amount: 0.5, detail: 'Fixed.' });
+    out.push({ label: 'What the leader\u2019s household gives away', amount: round1(s.largesse * 8), detail: `Over the last few seasons it has given ${Math.round(s.largesse * 100)}% of what was looked for. It gives from its own wealth, which comes from what households bring to its table.` });
+  }
   for (const id of s.policies) {
     const amount = POLICY_BY_ID[id]?.effects?.authority ?? 0;
     if (amount) out.push({ label: POLICY_BY_ID[id].name, amount, detail: 'For as long as it is in force.' });
@@ -141,17 +171,31 @@ export function collectAuthority(ctx: Ctx): void {
 export function succession(ctx: Ctx): void {
   const { s } = ctx;
   if (!s.governance || person(s, s.leaderId)) return;
+  const gov = GOVERNANCE[s.governance];
+  const heir = s.governance === 'chief' ? person(s, s.heirId) : undefined;
   const next = pickLeader(s, s.governance);
   s.leaderId = next?.id ?? null;
   if (!next) return;
-  const shock = s.governance === 'elder' ? 6 : s.governance === 'leader' ? 10 : 4;
   for (const p of s.people) {
-    p.approval = clamp(p.approval - shock);
-    if (s.governance === 'strongest') p.fear = clamp(p.fear - 12);
+    p.approval = clamp(p.approval - gov.succession.approval);
+    if (gov.succession.fear) p.fear = clamp(p.fear - gov.succession.fear);
   }
-  const how = s.governance === 'elder' ? 'As the oldest, ' : s.governance === 'leader' ? 'The tribe now looks to ' : 'After a struggle, power passed to ';
-  fact(ctx, { type: 'succession', who: [next.id], tone: 'neutral', text: `${how}${next.name}${s.governance === 'elder' ? ' now speaks for the tribe' : ''}. The tribe is unsettled.` });
+  if (s.governance === 'chief') {
+    s.rulingClan ??= next.clan;
+    const disputed = !heir || heir.id !== next.id;
+    s.heirId = heirOf(s)?.id ?? null;
+    if (disputed) {
+      fact(ctx, { type: 'succession', who: [next.id], ref: 'disputed', tone: 'bad', text: `The chief left no grown heir. ${next.name}, the oldest of the ruling clan, took their place, and the other clans do not accept it quietly.` });
+      for (const c of s.clans) if (c.id !== s.rulingClan) wrong(ctx, c.id, DISPUTED_SUCCESSION, `${next.name} became chief with no clear right to it`);
+      s.authority = round1(s.authority / 2);
+      return;
+    }
+  }
+  fact(ctx, { type: 'succession', who: [next.id], tone: 'neutral', text: `${gov.succession.how}${next.name}${gov.succession.after ?? ''}. The tribe is unsettled.` });
 }
+
+/** What every other clan holds against a chief who took the place with no clear right to it. */
+export const DISPUTED_SUCCESSION = 10;
 
 /**
  * Under the strongest, whoever kills the leader is the leader: that is the rule of strength working
@@ -183,6 +227,6 @@ export function seizeByStrength(ctx: Ctx, rival: Person, how: string): void {
 /** The leader has been killed by someone who meant to. What that means depends on how the tribe is ruled. */
 export function leaderKilled(ctx: Ctx, killer: Person): void {
   const { s } = ctx;
-  if (s.governance === 'strongest') return seizeByStrength(ctx, killer, `was killed in the night by ${killer.name}`);
+  if (governanceOf(s)?.byStrength) return seizeByStrength(ctx, killer, `was killed in the night by ${killer.name}`);
   s.ending = { kind: 'assassinated', quarter: s.quarter, text: `${killer.name} killed the leader in the night, and those who had been afraid stood aside. Your government is over.` };
 }

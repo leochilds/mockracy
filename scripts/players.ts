@@ -3,7 +3,7 @@
 // not optimal. Used to find the typical game, not the best one.
 import { EVENT_BY_ID, defenceStrength } from '../src/content/events';
 import { POLICIES, POLICY_BY_ID } from '../src/content/policies';
-import { enactBlocker, repealBlocker, newGame, policyLinks, situations, step, type Action, type Fact, type GameState, type GovernanceId } from '../src/sim';
+import { enactBlocker, repealBlocker, newGame, policyLinks, situations, step, welcome, type Action, type Fact, type GameState, type GovernanceId } from '../src/sim';
 
 /** A small generator for the player's own whims, separate from the game's. */
 function whim(seed: number) {
@@ -27,7 +27,8 @@ export interface Style {
   events: Record<string, number[]>;
 }
 
-export const STYLES: Record<GovernanceId, Style> = {
+export type TribeForm = 'elder' | 'leader' | 'strongest';
+export const STYLES: Record<TribeForm, Style> = {
   // Tradition: custom, belief and upbringing first; cautious with outsiders and with force.
   elder: {
     affinity: { Subsistence: 2, Settlement: 1.5, 'Sharing and property': 1, Law: 1, 'Family and upbringing': 2, 'Belief and custom': 3, Outsiders: 0.7, Belonging: 1.5, Governance: 2 },
@@ -88,8 +89,11 @@ export interface Played {
   log: { quarter: number; fact: Fact }[];
 }
 
-/** Play one game as this form's typical player. `mind` seeds the player's own choices. */
-export function playAs(seed: number, form: GovernanceId, mind: number, maxQuarters: number, on = false, style: Style = STYLES[form]): Played {
+/**
+ * Play one game as this form's typical player. `mind` seeds the player's own choices. When the tribe becomes a
+ * village the player takes `village` if given; otherwise usually the form most welcome, sometimes one of the others.
+ */
+export function playAs(seed: number, form: TribeForm, mind: number, maxQuarters: number, on = false, style: Style = STYLES[form], village?: GovernanceId): Played {
   const roll = whim(mind * 7919 + seed);
   let s = newGame(seed);
   const actions: Action[] = [];
@@ -103,6 +107,12 @@ export function playAs(seed: number, form: GovernanceId, mind: number, maxQuarte
   let target: string | null = null;
   const dropped = new Set<string>();
   while (s.phase !== 'ended' && s.quarter < maxQuarters && (on || s.era === 'tribe')) {
+    if (s.phase === 'chooseGovernance') {
+      const ranked = welcome(s).map((w) => w.form);
+      const r = roll();
+      act({ type: 'ChooseGovernance', form: village ?? (r < 0.7 ? ranked[0] : r < 0.85 ? ranked[1] : ranked[2]) });
+      continue;
+    }
     if (s.phase === 'event') {
       const e = s.pendingEvent!;
       const choices = EVENT_BY_ID[e.id].choices!;

@@ -3,7 +3,8 @@ import { pickLeader } from './politics';
 import { enact, repeal } from './policies';
 import { refreshCombinations } from './combinations';
 import { keepDemand } from './demands';
-import { checkEndings } from './endings';
+import { checkEndings, unasked } from './endings';
+import { chooseVillageGovernance } from './governing';
 import { resolveEvent } from './events';
 import { runQuarter } from './quarter';
 import { openRng } from './rng';
@@ -42,6 +43,8 @@ function apply(ctx: Ctx, action: Action): void {
       if (s.phase !== 'chooseGovernance') return reject(ctx, 'Governance has already been chosen.');
       const def = GOVERNANCE[action.form];
       if (!def) return reject(ctx, 'Unknown form of governance.');
+      if (def.era !== s.era) return reject(ctx, s.era === 'village' ? 'That is how a tribe is governed, not a village.' : 'That is how a village is governed, not a tribe.');
+      if (s.era === 'village') return chooseVillageGovernance(ctx, action.form);
       s.governance = action.form;
       const leader = pickLeader(s, action.form);
       s.leaderId = leader?.id ?? null;
@@ -64,6 +67,11 @@ function apply(ctx: Ctx, action: Action): void {
       resolveEvent(ctx, action.choice);
       if (!s.pendingEvent) {
         checkEndings(ctx, false);
+        // A village opened from an older save, once what was waiting is dealt with.
+        if (s.phase === 'playing' && unasked(s)) {
+          s.heritage = s.governance;
+          s.phase = 'chooseGovernance';
+        }
         s.history[s.history.length - 1] = summarise(s);
       }
       return;

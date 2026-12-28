@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { CATEGORIES, POLICIES, POLICY_BY_ID } from '../content/policies';
 import { GOVERNANCE } from '../content/governance';
-import { CROSSED, clanById, clanConsent, clansAgainst, folk, inEra, DECIDED, baseCost, compliance, consent, feelingAboutChange, members, preference, enactBlocker, policyCost, policyLinks, repealBlocker, repealCost, situations, type GameState, type PolicyDef, type Situation } from '../sim';
+import { AGGRIEVED, CROSSED, clanById, clanConsent, clansAgainst, folk, inEra, DECIDED, baseCost, compliance, consent, feelingAboutChange, members, preference, enactBlocker, policyCost, policyLinks, repealBlocker, repealCost, situations, type GameState, type PolicyDef, type Situation } from '../sim';
 import { nodeLabel } from './SocietyWeb';
 import type { GameApi } from './store';
 import { policyNotes } from './text';
@@ -28,7 +28,8 @@ function ConsentBar({ state, def, kind }: { state: GameState; def: PolicyDef; ki
   const swayed = members(state).filter((p) => Math.abs(preference(state, p, def.id, kind)) < DECIDED && Math.abs(feelingAboutChange(state, p, def.id, kind)) > 0.5).length;
   const replaces = kind === 'enact' && !!def.group && state.policies.some((id) => POLICY_BY_ID[id].group === def.group && POLICY_BY_ID[id].approval);
   const crossed = clansAgainst(state, def.id, kind);
-  const effect = cost < usual ? `That makes it cheaper: ${cost} authority, not ${usual}.` : cost > usual ? `That makes it dearer: ${cost} authority, not ${usual}.` : `It costs the usual ${cost} authority.`;
+  const heads = c.clans ? `The heads of the clans decide it, each as their clan would have them: ${c.clans.for} of ${c.clans.of} clans are for and ${c.clans.against} against${state.clans.some((x) => x.grievance >= AGGRIEVED) ? ' (a clan with a grievance is against whatever is put to it)' : ''}. ` : '';
+  const effect = heads + (cost < usual ? `That makes it cheaper: ${cost} authority, not ${usual}.` : cost > usual ? `That makes it dearer: ${cost} authority, not ${usual}.` : `It costs the usual ${cost} authority.`);
   return (
     <div className="consent">
       <div className="consent-bar" role="img" aria-label={`${c.for} of ${c.adults} members for, ${c.against} against, ${c.silenced} against but silent`}>
@@ -127,7 +128,7 @@ export function PolicyPanel({ state, game, onTrace }: { state: GameState; game: 
     <section className="card policies" aria-label="Policies">
       <h2>Policies</h2>
       <p className="muted small">
-        A change costs less authority the more members of the {folk(state)} want it, and more the more are against. Newcomers and slaves are not asked. About {obey}% of adults currently follow the {folk(state)}'s laws, whatever they think of them.
+        {state.governance === 'council' ? 'Under the council a change costs less authority the more clans want it, and more the more are against.' : `A change costs less authority the more members of the ${folk(state)} want it, and more the more are against.`} Newcomers and slaves are not asked. About {obey}% of adults currently follow the {folk(state)}'s laws, whatever they think of them.
       </p>
       <div className="cats" role="tablist" aria-label="Policy categories">
         {CATEGORIES.map((c) => {

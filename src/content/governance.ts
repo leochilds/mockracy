@@ -2,7 +2,8 @@ import type { GovernanceDef, GovernanceId } from '../sim/types';
 
 export const GOVERNANCE: Record<GovernanceId, GovernanceDef> = {
   elder: {
-    id: 'elder',
+    id: 'elder', era: 'tribe',
+    temper: { base: 0, byTrait: { conformity: 0.25 } }, loses: { approval: 22, patience: 8 }, succession: { approval: 6, fear: 0, how: 'As the oldest, ', after: ' now speaks for the tribe' },
     name: 'The eldest rules',
     summary: 'The oldest living person speaks for the tribe. Authority flows from respect for tradition.',
     strengths: 'Steady authority from a conforming tribe. Few plots. Customs and beliefs are cheap to establish.',
@@ -14,7 +15,8 @@ export const GOVERNANCE: Record<GovernanceId, GovernanceDef> = {
     demand: { who: 'the older heads of the tribe', kept: { approval: 3, authority: 2 }, ignored: { approval: -4, authority: -6, fear: 0, speaker: 0 } },
   },
   leader: {
-    id: 'leader',
+    id: 'leader', era: 'tribe',
+    temper: { base: 4, byTrait: { cooperation: 0.1 } }, loses: { approval: 30, patience: 6 }, succession: { approval: 10, fear: 0, how: 'The tribe now looks to ' },
     name: 'A natural leader',
     summary: 'Someone with the knack for it leads by consent. Authority flows from approval.',
     strengths: 'Flexible. Sharing and outsider policies are cheap. A happy tribe gives a lot of authority.',
@@ -26,7 +28,8 @@ export const GOVERNANCE: Record<GovernanceId, GovernanceDef> = {
     demand: { who: 'the tribe', kept: { approval: 6, authority: 0 }, ignored: { approval: -10, authority: 0, fear: 0, speaker: 0 } },
   },
   strongest: {
-    id: 'strongest',
+    id: 'strongest', era: 'tribe', byStrength: true,
+    temper: { base: -10, byTrait: { conformity: 0.15, boldness: -0.15 } }, loses: { approval: 25, fear: 30, patience: 6 }, succession: { approval: 4, fear: 12, how: 'After a struggle, power passed to ' },
     name: 'The strongest rules',
     summary: 'The most dangerous person in the tribe takes charge. Authority flows from fear.',
     strengths: 'The most authority, and law is cheap to impose.',
@@ -37,6 +40,48 @@ export const GOVERNANCE: Record<GovernanceId, GovernanceDef> = {
     plotFactor: 2.2,
     demand: { who: 'those strong enough to say it to your face', kept: { approval: 4, authority: 0 }, ignored: { approval: -4, authority: 0, fear: -6, speaker: -30 } },
   },
+  chief: {
+    id: 'chief', era: 'village',
+    name: 'The chief\u2019s line',
+    summary: 'The leader\u2019s clan rules, and the leader\u2019s child leads after them. Authority flows from the size of the ruling clan and the village\u2019s habit of custom.',
+    strengths: 'A lot of authority, and it does not depend on being liked. Law and property are cheap to settle. A grown heir makes for a quiet succession.',
+    risk: 'Every other clan thinks less of a government that is not theirs. With no grown heir, the succession is disputed.',
+    authorityCap: 45,
+    discounts: { Law: 0.8, 'Sharing and property': 0.8 },
+    baseFear: 14,
+    plotFactor: 1.2,
+    temper: { base: -2, byTrait: { conformity: 0.2 } }, loses: { approval: 22, patience: 8 }, succession: { approval: 3, fear: 4, how: 'The chief\u2019s place passed to ' },
+    demand: { who: 'the heads of the other clans', kept: { approval: 3, authority: 0 }, ignored: { approval: -5, authority: -3, fear: -2, speaker: -10 } },
+  },
+  council: {
+    id: 'council', era: 'village',
+    name: 'Council of clan heads',
+    summary: 'The heads of the clans decide together, and one of them speaks for the village. Authority flows from clans that are content.',
+    strengths: 'Few plots, and no clan is shut out. A change most clans want is cheap, however the heads are counted.',
+    risk: 'A change is priced by clans for and against it, and a clan with a grievance is against everything. Authority falls with every clan that is not content.',
+    authorityCap: 40,
+    discounts: { Law: 0.8, Belonging: 0.8 },
+    baseFear: 6,
+    plotFactor: 0.6,
+    temper: { base: 2, byTrait: { cooperation: 0.1, conformity: 0.1 } }, loses: { approval: 26, patience: 8 }, succession: { approval: 2, fear: 0, how: 'The heads of the clans chose ', after: ' to speak for the tribe' },
+    demand: { who: 'the council', kept: { approval: 4, authority: 1 }, ignored: { approval: -5, authority: -4, fear: 0, speaker: 0 } },
+  },
+  giver: {
+    id: 'giver', era: 'village',
+    name: 'The giver of feasts',
+    summary: 'Whoever gives the most leads. Each season the leader\u2019s household gives away part of what it holds, and authority flows from what it gives.',
+    strengths: 'The most authority while there is plenty to give, and people think better of a government that feeds them. Property and custom are cheap to settle.',
+    risk: 'In a bad year there is nothing to give and authority dries up. A richer household can out-give you and take your place.',
+    authorityCap: 50,
+    discounts: { 'Sharing and property': 0.7, 'Belief and custom': 0.8 },
+    baseFear: 4,
+    plotFactor: 1,
+    temper: { base: 0, byTrait: { cooperation: 0.1 } }, loses: { approval: 30, patience: 6 }, succession: { approval: 5, fear: 0, how: 'The tribe now eats at the table of ' },
+    demand: { who: 'those who eat at your table', kept: { approval: 5, authority: 0 }, ignored: { approval: -8, authority: 0, fear: 0, speaker: 0 } },
+  },
 };
 
+/** The forms a tribe chooses between. */
 export const GOVERNANCE_LIST: GovernanceDef[] = [GOVERNANCE.elder, GOVERNANCE.leader, GOVERNANCE.strongest];
+/** The forms a village chooses between. */
+export const VILLAGE_GOVERNANCE: GovernanceDef[] = [GOVERNANCE.chief, GOVERNANCE.council, GOVERNANCE.giver];

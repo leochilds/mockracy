@@ -14,7 +14,8 @@ export type Traits = Record<TraitName, number>;
 export type Sex = 'f' | 'm';
 export type Standing = 'free' | 'newcomer' | 'slave';
 export type Role = 'child' | 'forage' | 'hunt' | 'fish' | 'farm' | 'herd' | 'craft' | 'guard' | 'elder';
-export type GovernanceId = 'elder' | 'leader' | 'strongest';
+/** A tribe is ruled by the eldest, a natural leader or the strongest; a village by the chief's line, a council of clan heads, or the giver of feasts. */
+export type GovernanceId = 'elder' | 'leader' | 'strongest' | 'chief' | 'council' | 'giver';
 export type Era = 'tribe' | 'village';
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 export const SEASONS: Season[] = ['spring', 'summer', 'autumn', 'winter'];
@@ -121,6 +122,14 @@ export interface GameState {
   era: Era;
   phase: 'chooseGovernance' | 'playing' | 'event' | 'ended';
   governance: GovernanceId | null;
+  /** How the tribe was ruled before it became a village. */
+  heritage: GovernanceId | null;
+  /** Under the chief's line, the clan that rules. */
+  rulingClan: number | null;
+  /** Under the chief's line, who follows the chief: their nearest grown kin in the ruling clan, if any. */
+  heirId: number | null;
+  /** Under the giver of feasts, how fully the giver gave last season, 0 to 1. */
+  largesse: number;
   leaderId: number | null;
   people: Person[];
   nextId: number;
@@ -232,6 +241,8 @@ export interface PolicyDef {
 
 export interface GovernanceDef {
   id: GovernanceId;
+  /** The era it belongs to. */
+  era: Era;
   name: string;
   summary: string;
   strengths: string;
@@ -241,6 +252,14 @@ export interface GovernanceDef {
   discounts: Record<string, number>;
   baseFear: number;
   plotFactor: number;
+  /** What people make of being ruled this way before anything else is counted: a base, and a weight per trait (on trait minus 50). */
+  temper: { base: number; byTrait: Partial<Traits> };
+  /** Power is lost when approval stays below `approval` (and, where given, fear below `fear`) for `patience` seasons. */
+  loses: { approval: number; fear?: number; patience: number };
+  /** Whoever kills or beats the leader becomes the leader, and the government goes on. */
+  byStrength?: boolean;
+  /** What a change of leader costs: approval and fear lost by everyone. */
+  succession: { approval: number; fear: number; how: string; after?: string };
   /** When the tribe asks for something: who speaks, and what doing it or ignoring it changes. */
   demand: {
     /** On whose behalf the speaker asks, to finish "speaks for ...". */

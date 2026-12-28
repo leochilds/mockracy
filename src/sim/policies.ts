@@ -3,7 +3,7 @@ import { POLICY_BY_ID } from '../content/policies';
 import { policyFeeling } from './politics';
 import type { Era, GameState, Person, PolicyDef } from './types';
 import { release } from './bondage';
-import { clanMembers, wrong } from './clans';
+import { AGGRIEVED, clanMembers, wrong } from './clans';
 import { eff, expressed, fact, members, round1, slaves, type Ctx } from './util';
 
 export interface Consent {
@@ -15,6 +15,8 @@ export interface Consent {
   adults: number;
   /** What the change costs compared with a tribe that does not care either way: 0.4 to 1.6. */
   multiplier: number;
+  /** Under a council of clan heads, the clans for and against: these set the cost, not the heads counted. */
+  clans?: { for: number; against: number; of: number };
 }
 
 /**
@@ -59,6 +61,17 @@ export function consent(s: GameState, id: string, kind: 'enact' | 'repeal' = 'en
     const f = feelingAboutChange(s, p, id, kind);
     if (f > 0.5) yes++;
     else if (f < -0.5) p.fear >= COWED ? silenced++ : no++;
+  }
+  if (s.governance === 'council' && s.clans.length) {
+    // The heads decide, each as their clan would have them. A clan with a grievance is against whatever is put to it.
+    let clansFor = 0;
+    let clansNo = 0;
+    for (const c of s.clans) {
+      const v = clanConsent(s, c.id, id, kind);
+      if (c.grievance >= AGGRIEVED || v.against > v.members / 2) clansNo++;
+      else if (v.for > v.members / 2) clansFor++;
+    }
+    return { for: yes, against: no, silenced, adults: grown.length, multiplier: 1 - 0.6 * ((clansFor - clansNo) / s.clans.length), clans: { for: clansFor, against: clansNo, of: s.clans.length } };
   }
   const net = grown.length ? (yes - no) / grown.length : 0;
   return { for: yes, against: no, silenced, adults: grown.length, multiplier: 1 - 0.6 * net };

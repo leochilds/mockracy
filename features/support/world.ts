@@ -1,6 +1,6 @@
 import { setWorldConstructor, World } from '@cucumber/cucumber';
 import { defenceStrength } from '../../src/content/events';
-import { newGame, step, type Action, type Fact, type GameState } from '../../src/sim';
+import { newGame, step, welcome, type Action, type Fact, type GameState } from '../../src/sim';
 
 /** Recursively freeze, so any attempt to modify a past state throws. */
 export function deepFreeze<T>(o: T): T {
@@ -27,6 +27,8 @@ export class GameWorld extends World {
   holdApproval?: number;
   holdFear?: number;
   keepFood?: number;
+  /** What happens when a tribe becomes a village mid-scenario: by default it takes the most welcome form. */
+  atVillage: 'choose' | 'wait' | 'keep' = 'choose';
 
   start(seed: number) {
     this.seed = seed;
@@ -63,7 +65,14 @@ export class GameWorld extends World {
           if (this.keepFood != null) s.food = this.keepFood;
         });
       }
+      if (this.state.phase === 'chooseGovernance') return;
       this.act({ type: 'EndQuarter' });
+      if ((this.state.phase as string) === 'chooseGovernance' && this.state.era === 'village') {
+        if (this.atVillage === 'wait') return;
+        // 'keep' is for scenarios about villages as such: the old government simply carries on.
+        if (this.atVillage === 'keep') this.edit((s) => void (s.phase = 'playing'));
+        else this.act({ type: 'ChooseGovernance', form: welcome(this.state)[0].form });
+      }
       while (this.state.phase === 'event') {
         const e = this.state.pendingEvent!;
         const hopeless = e.id === 'rival_raid' && defenceStrength(this.state) < e.data.strength;

@@ -6,7 +6,7 @@ import { EVENT_BY_ID } from '../src/content/events';
 import { GOVERNANCE } from '../src/content/governance';
 import { POLICY_BY_ID } from '../src/content/policies';
 import { avgApproval, avgFear, consent, exportPlaythrough, policyCost, policyLinks, replay, situations, type GameState, type GovernanceId } from '../src/sim';
-import { playAs, type Played } from './players';
+import { playAs, type Played, type TribeForm } from './players';
 
 const GAMES = 100;
 const SEASONS = ['Spring', 'Summer', 'Autumn', 'Winter'];
@@ -41,7 +41,7 @@ function reason(s: GameState, id: string): string {
   return def.description;
 }
 
-function write(form: GovernanceId): void {
+function write(form: TribeForm): void {
   const all: Played[] = [];
   for (let i = 0; i < GAMES; i++) all.push(playAs(1 + (i % 20), form, 1 + Math.floor(i / 20), 240));
   const done = all.filter((g) => g.state.era === 'village');
@@ -133,4 +133,4 @@ function write(form: GovernanceId): void {
   console.log(`${form}: tribe ${seed}, ${game.state.quarter} seasons; ${done.length}/${GAMES} reached a village, median ${median(lengths)}`, outcomes);
 }
 
-for (const form of ['elder', 'leader', 'strongest'] as GovernanceId[]) write(form);
+for (const form of ['elder', 'leader', 'strongest'] as TribeForm[]) write(form);
