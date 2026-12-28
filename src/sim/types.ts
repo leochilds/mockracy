@@ -50,6 +50,22 @@ export interface Person {
   status: Standing;
   /** The quarter this person became a slave or arrived as a newcomer, or -1. */
   boundSince: number;
+  /** The clan this person belongs to, once the tribe is a village. Newcomers and slaves have none. */
+  clan: number | null;
+}
+
+/** A kin group that stands together in a village. Its size, mood and ties are read from its people. */
+export interface Clan {
+  id: number;
+  name: string;
+  /** The name of the person it was founded under. */
+  founder: string;
+  /** Who speaks for it: its oldest grown member. */
+  headId: number | null;
+  /** Its memory of being wronged by the government, 0 to 100. */
+  grievance: number;
+  /** What it holds against the government, most recent first. */
+  wrongs: { text: string; quarter: number }[];
 }
 
 export type EndingKind = 'deposed' | 'voted_out' | 'coup' | 'uprising' | 'assassinated' | 'slave_revolt' | 'overrun' | 'dissolved' | 'era_complete';
@@ -116,6 +132,10 @@ export interface GameState {
   authority: number;
   /** Ids of active policies. */
   policies: string[];
+  /** The clans of a village. Empty while it is a tribe. */
+  clans: Clan[];
+  /** Bad blood between pairs of clans, as `lowerId:higherId`, 0 to 100. */
+  feuds: Record<string, number>;
   /** Ids of the strengths and dangers that hold right now. Refreshed after every action. */
   combinations: string[];
   pendingEvent: PendingEvent | null;

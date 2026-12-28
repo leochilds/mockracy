@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { GOVERNANCE } from '../content/governance';
-import { ERA_POPULATION, TOWN_POPULATION, folk, inEra, authorityCap, authorityIncome, authoritySources, avgApproval, avgFear, conspirators, has, person, policyFeeling, restless, situations, visibleCombinations, type GameState } from '../sim';
+import { AGGRIEVED, ERA_POPULATION, FEUD, TOWN_POPULATION, folk, inEra, quarrels, authorityCap, authorityIncome, authoritySources, avgApproval, avgFear, conspirators, has, person, policyFeeling, restless, situations, visibleCombinations, type GameState } from '../sim';
 import { HistoryChart, TraitChart } from './Charts';
 import { DemandCard } from './DemandCard';
 import { EndScreen } from './EndScreen';
@@ -13,6 +13,7 @@ import { FactList, ReportModal } from './ReportModal';
 import { randomSeed, type GameApi } from './store';
 import { seasonName, when, yearNumber } from './text';
 import { lensFor, SocietyDetail, SocietyWeb } from './SocietyWeb';
+import { ClanPanel } from './ClanPanel';
 import { LENSES, TribeField, type Lens, type Shade } from './TribeField';
 import { useTip } from './Tip';
 
@@ -70,6 +71,8 @@ function watchList(s: GameState): string[] {
   const angry = restless(s);
   if (angry.length >= 3) out.push(`${angry.length} slaves are neither afraid nor reconciled enough to be relied on. They may rise together.`);
   if (s.enmity >= 40) out.push(`The neighbours have reason to hate the ${folk(s)} (enmity ${Math.round(s.enmity)} of 100). Expect raiders more often, and more of them.`);
+  for (const q of quarrels(s).filter((x) => x.level >= FEUD)) out.push(`There is a feud between ${q.a.name} and ${q.b.name} (bad blood ${Math.round(q.level)} of 100). Their people seek each other out, and every killing deepens it.`);
+  for (const c of s.clans.filter((x) => x.grievance >= AGGRIEVED)) out.push(`${c.name} hold a grievance against your government (${Math.round(c.grievance)} of 100)${c.wrongs[0] ? `: ${c.wrongs[0].text}` : ''}. Every member of the clan thinks less of you for it.`);
   if (s.game < 35) out.push('Game is getting scarce. Hunters are bringing back less.');
   if (s.lastFed < 0.9) out.push(`The ${folk(s)} is not getting enough to eat. Hungry people stop having children, break laws and leave.`);
   if (has(s, 'roaming') && s.people.length > 50) out.push('The land cannot feed many more foragers. A roaming people this size needs another way to eat.');
@@ -116,7 +119,10 @@ export function Dashboard({ game }: { game: GameApi }) {
     if (l) setLens(l);
   };
   const involved = node?.startsWith('situation:') ? situations(state).find((x) => `situation:${x.id}` === node)?.people : undefined;
-  const highlight = involved?.length ? new Set(involved) : undefined;
+  // A clan picked in the clans panel is picked out among the people instead.
+  const [clanPick, setClanFocus] = useState<number | null>(null);
+  const clanFocus = state.clans.some((c) => c.id === clanPick) ? clanPick : null;
+  const highlight = clanFocus != null ? new Set(state.people.filter((p) => p.clan === clanFocus).map((p) => p.id)) : involved?.length ? new Set(involved) : undefined;
   const shade = node?.startsWith('policy:') ? feelingShade(node.slice(7)) : undefined;
   // The report opens by itself once a season (and any event it raised) is settled, and stays shut once dismissed.
   const [readAt, setReadAt] = useState(game.at);
@@ -182,6 +188,7 @@ export function Dashboard({ game }: { game: GameApi }) {
             <TribeField state={state} lens={lens} shade={shade} highlight={highlight} selected={selected} onSelect={setSelected} />
           </div>
           {selected != null && <PersonCard state={state} id={selected} onClose={() => setSelected(null)} />}
+          <ClanPanel state={state} focus={clanFocus} onFocus={setClanFocus} onSelect={setSelected} />
           {!ended && (
             <div className="pair">
               <div className="card"><TraitChart state={state} /></div>

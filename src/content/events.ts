@@ -1,5 +1,6 @@
 import { dependants, keepsSlaves, release, restless, slaveStrength } from '../sim/bondage';
-import { arrivals, captives, die } from '../sim/demography';
+import { FEUD, badBlood, clanBlow, clanById, clanMembers, quarrels, soothe, stir, wrong } from '../sim/clans';
+import { arrivals, captives, die, wed } from '../sim/demography';
 import { leaderKilled, seizeByStrength } from '../sim/politics';
 import type { GameState, Person } from '../sim/types';
 import { adults, avg, clamp, eff, expressed, fact, has, householdOf, isAdult, isSlave, members, person, removePeople, round1, season, slaves, years, type Ctx } from '../sim/util';
@@ -78,6 +79,8 @@ export function defenceStrength(s: GameState): number {
   // Fighters who hold together are worth more than their number.
   return round1(eff(s, 'defence') + total * (1 + eff(s, 'drill')));
 }
+/** What two clans can both lay claim to. */
+const DISPUTED = ['the best fishing water', 'the grazing by the river', 'the fields nearest the houses', 'the old hunting ground', 'the spring', 'the right to the first cut of the harvest'];
 const BEASTS = ['A bear', 'A great cat', 'A wolf pack'];
 const upcoming = (s: GameState) => season(s);
 
@@ -145,7 +148,8 @@ export const EVENTS: EventDef[] = [
   {
     id: 'sickness', title: 'Sickness in the camp', kind: 'nature',
     text: () => 'A coughing fever is passing from one family to the next.',
-    weight: (s) => Math.max(0.1, 1 + eff(s, 'sickness')) * (s.people.length / 50),
+    // More people living close together means more sickness, up to the size of a large tribe: past that it is no likelier, only wider.
+    weight: (s) => Math.max(0.1, 1 + eff(s, 'sickness')) * (Math.min(s.people.length, 150) / 50),
     choices: [
       {
         label: 'Keep the sick apart', detail: 'Fewer fall ill. Families resent being separated.',
@@ -464,6 +468,8 @@ export const EVENTS: EventDef[] = [
       const pool = ctx.rng.shuffle(adults(ctx.s).filter((p) => p.id !== ctx.s.leaderId && years(p) < 55));
       const a = pool[0];
       const b = pool.find((p) => p.id !== a.id && p.id !== a.partnerId) ?? pool[1];
+      // In a village a quarrel between two people is a quarrel between their kin.
+      if (a.clan != null && b.clan != null) stir(ctx, a.clan, b.clan, 6);
       return { a: a.id, b: b.id };
     },
     choices: [
@@ -478,6 +484,7 @@ export const EVENTS: EventDef[] = [
           if (rng.chance(0.2 + eff(s, 'lethality'))) {
             result(ctx, 'family_feud', `${winner.name} killed ${loser.name}.`, 'bad', [winner.id, loser.id]);
             die(ctx, loser, 'violence', `${loser.name} was killed in a feud.`);
+            clanBlow(ctx, winner, loser, true);
             mood(s, -3);
           } else {
             hurt(ctx, loser, 30);
@@ -508,6 +515,126 @@ export const EVENTS: EventDef[] = [
           ctx.s.food = round1(ctx.s.food - ctx.s.people.length * 0.3);
           mood(ctx.s, 3);
           result(ctx, 'family_feud', 'Over shared meat, the quarrel was forgotten.', 'good');
+        },
+      },
+    ],
+  },
+  {
+    id: 'clan_dispute', title: 'A dispute between clans', kind: 'people',
+    text: (s, d) => `${clanById(s, d.a)?.name ?? 'One clan'} and ${clanById(s, d.b)?.name ?? 'another'} both claim ${DISPUTED[d.over] ?? DISPUTED[0]}. Each says it has always been theirs, and each has come to you to say so.`,
+    // The more people share the same ground, the more there is to quarrel over.
+    weight: (s) => (s.clans.length >= 2 ? 3 + s.people.length / 150 : 0),
+    setup(ctx) {
+      const [a, b] = ctx.rng.shuffle(ctx.s.clans).slice(0, 2).sort((x, y) => clanMembers(ctx.s, y.id).length - clanMembers(ctx.s, x.id).length || x.id - y.id);
+      return { a: a.id, b: b.id, over: ctx.rng.int(0, DISPUTED.length - 1) };
+    },
+    choices: [0, 1].map((side): EventChoice => ({
+      label: side === 0 ? 'Rule for the larger clan' : 'Rule for the smaller clan',
+      detail: 'The clan you rule against will hold it against you, and against the winners.',
+      apply(ctx, d) {
+        const [won, lost] = side === 0 ? [clanById(ctx.s, d.a), clanById(ctx.s, d.b)] : [clanById(ctx.s, d.b), clanById(ctx.s, d.a)];
+        if (!won || !lost) return result(ctx, 'clan_dispute', 'The matter was dropped.', 'neutral');
+        wrong(ctx, lost.id, 12, `you gave ${DISPUTED[d.over]} to ${won.name}`);
+        soothe(ctx, won.id, 5);
+        stir(ctx, won.id, lost.id, 6);
+        result(ctx, 'clan_dispute', `You ruled for ${won.name}. ${lost.name} will not forget it.`, 'neutral');
+      },
+    })).concat([
+      {
+        label: 'Make them share it', detail: 'Costs 3 authority. Neither clan gets what it wanted: both hold it against you a little, and neither can say you took the other\u2019s side.',
+        blocked: (s) => (s.authority < 3 ? 'Needs 3 authority.' : null),
+        apply(ctx, d) {
+          ctx.s.authority = round1(ctx.s.authority - 3);
+          stir(ctx, d.a, d.b, 2);
+          for (const id of [d.a, d.b]) wrong(ctx, id, 3, `you made them share ${DISPUTED[d.over]}`);
+          result(ctx, 'clan_dispute', 'You made them share it. Nobody is pleased, and nobody has lost.', 'neutral');
+        },
+      },
+      {
+        label: 'Stay out of it', detail: 'It costs you nothing. The clans will make bad blood of it between themselves.',
+        apply(ctx, d) {
+          stir(ctx, d.a, d.b, 14);
+          result(ctx, 'clan_dispute', 'You left it to them. They have not settled it, and they are not speaking.', 'bad');
+        },
+      },
+    ]),
+  },
+  {
+    id: 'clan_feud', title: 'A feud between clans', kind: 'people',
+    text: (s, d) => {
+      const [a, b] = [clanById(s, d.a), clanById(s, d.b)];
+      return `${a?.name ?? 'One clan'} and ${b?.name ?? 'another'} have a feud that will not rest (bad blood ${Math.round(badBlood(s, d.a, d.b))} of 100). Their heads have come to you, each expecting you to see it their way.`;
+    },
+    weight: (s) => {
+      const worst = quarrels(s)[0];
+      return worst && worst.level >= FEUD ? 1 + worst.level / 40 : 0;
+    },
+    setup(ctx) {
+      const worst = quarrels(ctx.s)[0];
+      // The larger clan is named first; a judgement goes against the smaller.
+      const [a, b] = clanMembers(ctx.s, worst.a.id).length >= clanMembers(ctx.s, worst.b.id).length ? [worst.a, worst.b] : [worst.b, worst.a];
+      return { a: a.id, b: b.id };
+    },
+    choices: [
+      {
+        label: 'Judge between them', detail: 'Costs 4 authority. The feud ends, and the clan you rule against will hold it against you.',
+        blocked: (s) => (s.authority < 4 ? 'Needs 4 authority.' : null),
+        apply(ctx, d) {
+          const { s } = ctx;
+          s.authority = round1(s.authority - 4);
+          const [a, b] = [clanById(s, d.a), clanById(s, d.b)];
+          stir(ctx, d.a, d.b, -45);
+          if (a && b) wrong(ctx, b.id, 12, `you ruled against them in their feud with ${a.name}`);
+          dread(s, 1);
+          result(ctx, 'clan_feud', `You ruled for ${a?.name ?? 'one clan'} and against ${b?.name ?? 'the other'}. The feud is over, and the losers will remember who ended it.`, 'neutral');
+        },
+      },
+      {
+        label: 'Pay the blood price from the common store', detail: 'Costs food. Both clans are paid for their dead and hurt, and neither has lost.',
+        blocked: (s) => (s.food < s.people.length * 0.4 ? 'Not enough food in store to pay both clans.' : null),
+        apply(ctx, d) {
+          const { s } = ctx;
+          const price = Math.round(s.people.length * 0.2);
+          s.food = round1(s.food - price);
+          stir(ctx, d.a, d.b, -40);
+          result(ctx, 'clan_feud', `Both clans were paid from the common store, ${price} food in all. Honour is satisfied.`, 'good');
+        },
+      },
+      {
+        label: 'Let them settle it', detail: 'It costs you nothing. They will fight, and it may end there or grow.',
+        apply(ctx, d) {
+          const { s, rng } = ctx;
+          const side = (id: number) => rng.shuffle(clanMembers(s, id).filter((p) => years(p) < 55 && p.id !== s.leaderId)).slice(0, 4);
+          const [as, bs] = [side(d.a), side(d.b)];
+          let dead = 0;
+          for (const p of [...as, ...bs]) {
+            if (rng.chance(0.15 + eff(s, 'lethality'))) {
+              die(ctx, p, 'violence', `${p.name} was killed in the fighting between the clans.`);
+              dead++;
+            } else hurt(ctx, p, 20);
+          }
+          fact(ctx, { type: 'violence', who: [...as, ...bs].map((p) => p.id), ref: 'clan_feud', tone: 'bad', text: `${as.length + bs.length} people of the two clans fought it out.` });
+          // Blood sometimes ends a feud and sometimes feeds it.
+          const spent = dead === 0 || rng.chance(0.4);
+          stir(ctx, d.a, d.b, spent ? -25 : 12);
+          mood(s, -2);
+          result(ctx, 'clan_feud', `The clans fought. ${dead ? `${dead} died` : 'Nobody died'}, and ${spent ? 'both sides seem to have had enough' : 'neither side will let it lie'}.`, dead ? 'bad' : 'neutral');
+        },
+      },
+      {
+        label: 'Bind them with a marriage', detail: 'Two unmarried people, one from each clan, are joined. Kin do not feud as readily.',
+        blocked: (s) => (betrothed(s) ? null : 'Neither clan has anyone free to marry into the other.'),
+        apply(ctx, d) {
+          const { s } = ctx;
+          const pair = betrothed(s, d.a, d.b);
+          if (!pair) return result(ctx, 'clan_feud', 'No match could be made.', 'neutral');
+          const [w, m] = pair;
+          w.partnerId = m.id;
+          m.partnerId = w.id;
+          fact(ctx, { type: 'paired', who: [w.id, m.id], text: `${w.name} and ${m.name} were joined to end the feud between their clans.`, tone: 'good' });
+          wed(ctx, w, m);
+          stir(ctx, d.a, d.b, -30);
+          result(ctx, 'clan_feud', `${w.name} and ${m.name} were joined, and their clans are kin now.`, 'good', [w.id, m.id]);
         },
       },
     ],
@@ -660,6 +787,22 @@ export const EVENTS: EventDef[] = [
     ],
   },
 ];
+
+/** Two unmarried people, one from each of two feuding clans, who could be joined. With no clans named, the worst feud's. */
+function betrothed(s: GameState, a?: number, b?: number): [Person, Person] | null {
+  if (a == null || b == null) {
+    const worst = s.pendingEvent?.id === 'clan_feud' ? { a: { id: s.pendingEvent.data.a }, b: { id: s.pendingEvent.data.b } } : quarrels(s)[0];
+    if (!worst) return null;
+    [a, b] = [worst.a.id, worst.b.id];
+  }
+  const single = (id: number, sex: 'f' | 'm') => clanMembers(s, id).filter((p) => p.sex === sex && p.partnerId == null && years(p) >= 16 && years(p) < 50).sort((x, y) => x.age - y.age || x.id - y.id);
+  for (const [x, y] of [[a, b], [b, a]]) {
+    const w = single(x, 'f')[0];
+    const m = single(y, 'm').find((q) => w && Math.abs(q.age - w.age) <= 80);
+    if (w && m) return [w, m];
+  }
+  return null;
+}
 
 /** The share of adults who would stand with the government: those who approve, and those too afraid not to. */
 export function support(s: GameState): number {

@@ -78,6 +78,12 @@ if (process.argv[1]?.endsWith('balance.ts')) {
       if (f.type === 'demand_raised') asked[f.ref!] = (asked[f.ref!] ?? 0) + 1;
     }
     console.log(`  the tribe asks, per game: ${Object.entries(tally).map(([k, v]) => `${k.slice(7)} ${v.toFixed(1)}`).join(', ') || 'never'}; most asked for: ${Object.entries(asked).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => `${k} ${v}`).join(', ')}`);
+    if (toTown) {
+      const clanFacts: Record<string, number> = {};
+      for (const g of all) for (const { fact: f } of g.log) if (['feud_began', 'feud_ended', 'clan_aggrieved', 'clan_settled', 'clan_gone', 'clan_joined', 'clan_head'].includes(f.type) || (f.type === 'event' && f.ref === 'clan_feud')) clanFacts[f.type === 'event' ? 'feud brought to you' : f.type] = (clanFacts[f.type === 'event' ? 'feud brought to you' : f.type] ?? 0) + 1 / games;
+      const v = all.filter((g) => g.state.clans.length);
+      console.log(`  clans at the end: median ${q(v.map((g) => g.state.clans.length), 0.5)}; worst grievance at the end: median ${q(v.map((g) => Math.max(0, ...g.state.clans.map((c) => c.grievance))), 0.5)}; per game: ${Object.entries(clanFacts).map(([k, n]) => `${k} ${n.toFixed(1)}`).join(', ')}`);
+    }
     console.log(`  per game: ${Object.entries(totals).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ')}`);
   }
 }

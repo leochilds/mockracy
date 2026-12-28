@@ -90,3 +90,10 @@ Feature: Eras
     When 1 quarter passes
     And the game is saved and opened again
     Then the game has ended with "dissolved"
+
+  Scenario: Sickness is no likelier in a village of 400 than in a tribe of 150
+    Given a tribe with seed 42 ruled by the eldest
+    And the tribe has grown to 150 people
+    And the likelihood of "sickness" is noted
+    When the tribe has grown to 400 people
+    Then the likelihood of "sickness" is as noted

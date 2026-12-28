@@ -69,6 +69,28 @@ select, input { border: 1.5px solid var(--line); border-radius: 8px; padding: 5p
 .dot { border: 1.5px solid rgba(25, 25, 25, 0.35); border-radius: 50%; padding: 0; cursor: pointer; flex: none; }
 .dot-adult { width: 20px; height: 20px; }
 .dot-child { width: 11px; height: 11px; }
+/* Clans: households gathered under their kin, and the panel that describes them. */
+.clan-group { padding: 6px 0 4px; border-top: 1px solid var(--line); }
+.clan-group:first-child { border-top: 0; }
+.clan-label { font-size: 0.92rem; margin: 2px 0 0; }
+.clan-label .muted { font-weight: 400; margin-left: 6px; }
+.clan-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; margin: 8px 0; }
+.clan-table th, .clan-table td { text-align: left; padding: 6px 8px 6px 0; border-top: 1px solid var(--line); vertical-align: middle; font-weight: 400; }
+.clan-table thead th { border-top: 0; color: var(--ink-2); font-size: 0.82rem; }
+.clan-table tbody th { font-weight: 600; }
+.clan-table .num { text-align: right; padding-right: 16px; font-variant-numeric: tabular-nums; }
+.clan-picked { background: #f1f4ef; }
+.clan-tag { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--ochre); font-size: 0.78rem; font-weight: 400; }
+.clan-meter { display: inline-block; width: 90px; height: 8px; border-radius: 4px; background: #e6eae3; overflow: hidden; vertical-align: middle; }
+.clan-meter span { display: block; height: 100%; }
+.clan-meter-fill { background: var(--moss); }
+.clan-meter-bad { background: var(--bad); }
+.clan-value { margin-left: 8px; font-variant-numeric: tabular-nums; }
+.clan-detail { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 10px; }
+.clan-detail h3 { margin: 0 0 4px; }
+.clan-detail h4 { margin: 12px 0 4px; font-size: 0.92rem; }
+.clan-list { margin: 0 0 6px; padding-left: 18px; font-size: 0.92rem; }
+.clan-warning { border-left: 3px solid var(--bad); padding-left: 10px; }
 /* A village: the same people, drawn smaller so that all of them still fit. */
 .field-many { gap: 6px; }
 .field-many .home { gap: 3px; padding: 4px 6px; }

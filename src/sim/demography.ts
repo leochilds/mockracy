@@ -3,7 +3,8 @@ import { blankPerson, randomNature } from './setup';
 import { inherit } from './traits';
 import type { GameState, Person } from './types';
 import { enslave } from './bondage';
-import { ADULT_AGE, clamp, eff, expressed, fact, has, householdOf, isAdult, isSlave, removePeople, season, years, zeroTraits, type Ctx } from './util';
+import { stir } from './clans';
+import { ADULT_AGE, clamp, eff, expressed, fact, has, householdOf, isAdult, isFree, isSlave, removePeople, season, years, zeroTraits, type Ctx } from './util';
 
 export function agePeople(ctx: Ctx): void {
   for (const p of ctx.s.people) {
@@ -64,6 +65,11 @@ export function deaths(ctx: Ctx): void {
 export const related = (a: Person, b: Person) =>
   (a.motherId != null && a.motherId === b.motherId) || a.motherId === b.id || a.fatherId === b.id || b.motherId === a.id || b.fatherId === a.id;
 
+/** A couple from two clans ties them together, and takes some of the heat out of any quarrel. */
+export function wed(ctx: Ctx, a: Person, b: Person): void {
+  if (a.clan != null && b.clan != null && a.clan !== b.clan) stir(ctx, a.clan, b.clan, -6);
+}
+
 export function pairUp(ctx: Ctx): void {
   const { s, rng } = ctx;
   const free = (p: Person) => p.partnerId == null && years(p) >= 16 && years(p) < 50;
@@ -77,6 +83,7 @@ export function pairUp(ctx: Ctx): void {
     w.partnerId = m.id;
     m.partnerId = w.id;
     fact(ctx, { type: 'paired', who: [w.id, m.id], text: `${w.name} and ${m.name} became a couple.`, tone: 'good' });
+    wed(ctx, w, m);
   }
 }
 
@@ -94,6 +101,8 @@ export function bearChild(ctx: Ctx, mother: Person, father: Person): Person {
     child.status = 'slave';
     child.boundSince = s.quarter;
   }
+  // A child is of its mother's clan.
+  if (isFree(child)) child.clan = mother.clan ?? father.clan;
   mother.lastBirthQuarter = s.quarter;
   s.people.push(child);
   fact(ctx, { type: 'birth', who: [child.id, mother.id, father.id], text: `${child.name} was born to ${mother.name} and ${father.name}.`, tone: 'good' });

@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { TRAITS, expressed, householdOf, isAdult, years, type GameState, type Person } from '../sim';
+import { TRAITS, clansBySize, expressed, householdOf, isAdult, years, type GameState, type Person } from '../sim';
 import { ramp, type Lens } from './colours';
 import { ROLE_LABEL, TRAIT_LABEL } from './text';
 import { useTip } from './Tip';
@@ -52,17 +52,20 @@ export function TribeField({ state, lens, shade, highlight, selected, onSelect }
       groups.get(h)!.push(p);
     }
     return [...groups.entries()]
-      .map(([id, members]) => ({ id, members: members.sort((a, b) => b.age - a.age) }))
+      .map(([id, members]) => {
+        const mother = members.find((p) => p.sex === 'f' && isAdult(p));
+        return { id, clan: (mother ?? members.find((p) => p.clan != null) ?? members[0]).clan, members: members.sort((a, b) => b.age - a.age) };
+      })
       .sort((a, b) => b.members.length - a.members.length || a.id - b.id);
   }, [state]);
 
   const label = shade?.label ?? LENSES.find((l) => l.id === lens)!.label;
   const colours = shade?.colours ?? ramp(lens);
   const bands = shade?.bands ?? BANDS;
-  return (
-    <div>
-      <div className={`field${state.people.length > 320 ? ' field-crowd' : state.people.length > 170 ? ' field-many' : ''}`} aria-label={`The ${state.era === 'village' ? 'village' : 'tribe'}, shaded by ${label}`}>
-        {homes.map((home) => (
+  const size = state.people.length > 320 ? ' field-crowd' : state.people.length > 170 ? ' field-many' : '';
+  const draw = (list: typeof homes) => (
+    <div className={`field${size}`}>
+        {list.map((home) => (
           <div className={`home${home.id === -1 ? ' home-orphans' : ''}`} key={home.id}>
             {home.members.map((p) => {
               const v = Math.round(lensValue(p, lens));
@@ -92,6 +95,25 @@ export function TribeField({ state, lens, shade, highlight, selected, onSelect }
             })}
           </div>
         ))}
+    </div>
+  );
+  // In a village the households are gathered under their clans; a household goes with its mother.
+  const byClan = state.clans.length
+    ? [...clansBySize(state).map((c) => ({ id: c.id as number | null, name: c.name })), { id: null, name: 'Outside the clans' }]
+        .map((g) => ({ ...g, homes: homes.filter((h) => h.clan === g.id) }))
+        .filter((g) => g.homes.length)
+    : null;
+  return (
+    <div>
+      <div aria-label={`The ${state.era === 'village' ? 'village' : 'tribe'}, shaded by ${label}`}>
+        {byClan
+          ? byClan.map((g) => (
+              <section className="clan-group" key={g.id ?? 'none'} aria-label={g.name}>
+                <h3 className="clan-label">{g.name} <span className="muted">{g.homes.reduce((a, h) => a + h.members.length, 0)} people</span></h3>
+                {draw(g.homes)}
+              </section>
+            ))
+          : draw(homes)}
       </div>
       <div className="legend" aria-hidden="true">
         <span className="legend-title">{label}</span>

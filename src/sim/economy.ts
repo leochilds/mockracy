@@ -1,6 +1,7 @@
 import type { GameState, Person, Role, Season } from './types';
 import { ELDER_AGE, avg, clamp, eff, expressed, fact, has, measured, householdOf, isAdult, isSlave, round1, season, years, type Ctx } from './util';
 import { obeys } from './behaviour';
+import { reconcile } from './clans';
 
 const FORAGE: Record<Season, number> = { spring: 1.0, summer: 1.35, autumn: 1.3, winter: 0.45 };
 const HUNT: Record<Season, number> = { spring: 1.0, summer: 1.0, autumn: 1.1, winter: 0.8 };
@@ -127,6 +128,17 @@ export function shareFraction(ctx: Ctx, p: Person, defiers: number[]): number {
 }
 
 /** Share, eat, and store what is left. Sets everyone's hunger. */
+/** The autumn feast: food spent on everyone eating together, which people credit and which eases what lies between them. */
+export function holdFeast(ctx: Ctx): void {
+  const { s } = ctx;
+  measured(ctx, ['feast'], () => {
+    s.food = round1(s.food - s.people.length * 0.3);
+    for (const p of s.people) p.approval = clamp(p.approval + 6);
+    fact(ctx, { type: 'feast', ref: 'feasts', tone: 'good', text: 'The tribe held its autumn feast.' });
+    reconcile(ctx, 6);
+  });
+}
+
 export function distribute(ctx: Ctx, harvest: Harvest): void {
   const { s } = ctx;
   const foodBefore = s.food;
@@ -227,13 +239,7 @@ export function distribute(ctx: Ctx, harvest: Harvest): void {
     fact(ctx, { type: 'hunger', who: hungry, amount: hungry.length, tone: 'bad', text });
   }
 
-  if (has(s, 'feasts') && season(s) === 'autumn' && s.food >= s.people.length * 0.8) {
-    measured(ctx, ['feast'], () => {
-      s.food = round1(s.food - s.people.length * 0.3);
-      for (const p of s.people) p.approval = clamp(p.approval + 6);
-      fact(ctx, { type: 'feast', ref: 'feasts', tone: 'good', text: 'The tribe held its autumn feast.' });
-    });
-  }
+  if (has(s, 'feasts') && season(s) === 'autumn' && s.food >= s.people.length * 0.8) holdFeast(ctx);
   if (has(s, 'trade') && s.lastFed < 0.9 && s.materials >= 5) {
     s.materials = round1(s.materials - 5);
     s.food = round1(s.food + 6);

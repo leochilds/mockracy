@@ -108,6 +108,12 @@ export function playAs(seed: number, form: GovernanceId, mind: number, maxQuarte
       const choices = EVENT_BY_ID[e.id].choices!;
       let order = style.events[e.id] ?? [0];
       // The numbers are on the screen: nobody fights a battle they can see is hopeless. The strongest needs less persuading to fight.
+      // Disputes between clans: most players split the difference most of the time, and otherwise pick a side.
+      if (e.id === 'clan_dispute') {
+        const r = roll();
+        order = form === 'strongest' ? (r < 0.7 ? [0] : [3]) : r < 0.5 ? [2, 0] : r < 0.75 ? [0] : r < 0.9 ? [1] : [3];
+      }
+      if (e.id === 'clan_feud') order = form === 'elder' ? [1, 0, 2] : form === 'leader' ? [3, 1, 0, 2] : [0, 2];
       if (e.id === 'rival_raid') order = defenceStrength(s) >= e.data.strength * (form === 'strongest' ? 0.85 : 1.2) ? [0] : [2, 1, 0];
       act({ type: 'ResolveEvent', choice: order.find((i) => choices[i] && !choices[i].blocked?.(s)) ?? choices.findIndex((c) => !c.blocked?.(s)) });
       continue;

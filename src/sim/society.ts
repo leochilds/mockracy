@@ -4,6 +4,7 @@ import { flightChance, restless } from './bondage';
 import { GOVERNANCE } from '../content/governance';
 import { POLICY_BY_ID } from '../content/policies';
 import { obeyChance, tabooHold, violenceChance } from './behaviour';
+import { FEUD, clanMembers, quarrels } from './clans';
 import { conspirators } from './events';
 import { policyFeeling } from './politics';
 import { TRAITS, type CombinationDef, type GameState, type TraitName } from './types';
@@ -112,6 +113,28 @@ export function situations(s: GameState): Situation[] {
         ? `The tribe holds ${n(owned.length, 'slave', 'slaves')}. ${n(runners.length, 'is', 'are')} likely to run, and ${n(angry.length, 'is', 'are')} neither afraid nor reconciled enough to be relied on: three or more of those can rise together.`
         : 'The tribe holds no slaves.',
     },
+    ...clanSituations(s),
+  ];
+}
+
+/** What stands between the clans of a village, and between them and the government. A tribe has neither. */
+function clanSituations(s: GameState): Situation[] {
+  if (!s.clans.length) return [];
+  const worst = quarrels(s)[0];
+  const sore = s.clans.filter((c) => c.grievance >= 10).sort((a, b) => b.grievance - a.grievance);
+  return [
+    {
+      id: 'feuds', name: 'Clans at odds', level: level(worst?.level ?? 0), people: worst ? [...clanMembers(s, worst.a.id), ...clanMembers(s, worst.b.id)].map((p) => p.id) : [],
+      text: worst
+        ? `The worst bad blood is between ${worst.a.name} and ${worst.b.name}, at ${Math.round(worst.level)} of 100. At ${FEUD} it is a feud: their people seek each other out to fight, and the matter may be brought to you.`
+        : 'There is no bad blood between the clans.',
+    },
+    {
+      id: 'grievance', name: 'Clans aggrieved', level: level(sore[0]?.grievance ?? 0), people: sore.flatMap((c) => clanMembers(s, c.id)).map((p) => p.id),
+      text: sore.length
+        ? `${sore.map((c) => `${c.name} hold a grievance of ${Math.round(c.grievance)} against your government${c.wrongs[0] ? ` (${c.wrongs[0].text})` : ''}`).join('. ')}. A clan's grievance lowers what every one of its members thinks of you.`
+        : 'No clan holds anything against your government.',
+    },
   ];
 }
 
@@ -212,6 +235,18 @@ export const PEOPLE_LINKS: SocietyLink[] = [
   knock('game', 'hunger', 2, 'Hunters bring back less when game is scarce.'),
 ];
 
+/** Links that only exist once there are clans. */
+export const CLAN_LINKS: SocietyLink[] = [
+  knock('violence', 'feuds', 3, 'A blow struck across clans is a matter between the clans. A killing is a much greater one.'),
+  knock('feuds', 'violence', 2, 'People of feuding clans seek each other out.'),
+  knock('grievance', 'discontent', 3, 'A clan with a grievance thinks less of the government, every member of it.'),
+  knock('hunger', 'grievance', 2, 'A clan that goes hungry while others eat blames whoever shares out the food.'),
+  { from: 'policy:feasts', to: 'situation:feuds', sign: -1, weight: 2, why: 'Eating together cools bad blood.' },
+  { from: 'policy:feasts', to: 'situation:grievance', sign: -1, weight: 1, why: 'Eating together eases old wrongs.' },
+  { from: 'policy:restitution', to: 'situation:feuds', sign: -1, weight: 2, why: 'A wrong that can be paid for is forgotten twice as fast.' },
+  { from: 'policy:exile', to: 'situation:grievance', sign: 1, weight: 1, why: 'A clan remembers every member cast out.' },
+];
+
 /** What makes a strength or danger, and what it pushes on. Its node is `combination:<id>`. */
 export function combinationLinks(def: CombinationDef): SocietyLink[] {
   const node = `combination:${def.id}`;
@@ -229,5 +264,6 @@ export function combinationLinks(def: CombinationDef): SocietyLink[] {
  * situations, and the strengths and dangers that hold.
  */
 export function societyLinks(s: GameState): SocietyLink[] {
-  return [...s.policies.flatMap((id) => policyLinks(s, id)), ...PEOPLE_LINKS, ...s.combinations.flatMap((id) => combinationLinks(COMBINATION_BY_ID[id]))];
+  const clans = s.clans.length ? CLAN_LINKS.filter((l) => !l.from.startsWith('policy:') || has(s, l.from.slice(7))) : [];
+  return [...s.policies.flatMap((id) => policyLinks(s, id)), ...PEOPLE_LINKS, ...clans, ...s.combinations.flatMap((id) => combinationLinks(COMBINATION_BY_ID[id]))];
 }
