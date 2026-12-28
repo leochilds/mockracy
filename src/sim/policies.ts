@@ -17,21 +17,30 @@ export interface Consent {
 }
 
 /**
- * How one person feels about a change, as opposed to living under a policy. It is what they would
- * gain over what it replaces, plus their appetite for change itself: the curious welcome anything
- * new, the conforming resist it, and the hungry will try anything. This is opinion, not behaviour:
- * someone can oppose a law and obey it, or want one and break it.
+ * What one person would gain from a change over what it replaces: how much better they like the
+ * way of living it brings than the one it ends.
  */
-export function feelingAboutChange(s: GameState, p: Person, id: string, kind: 'enact' | 'repeal'): number {
+export function preference(s: GameState, p: Person, id: string, kind: 'enact' | 'repeal'): number {
   const def = POLICY_BY_ID[id];
   const others = def.group ? Object.values(POLICY_BY_ID).filter((d) => d.group === def.group && d.id !== id) : [];
-  let f: number;
-  if (kind === 'enact') {
-    f = policyFeeling(p, id) - others.filter((d) => s.policies.includes(d.id)).reduce((a, d) => a + policyFeeling(p, d.id), 0);
-  } else {
-    const fallback = others.find((d) => d.initial);
-    f = (fallback ? policyFeeling(p, fallback.id) : 0) - policyFeeling(p, id);
-  }
+  if (kind === 'enact') return policyFeeling(p, id) - others.filter((d) => s.policies.includes(d.id)).reduce((a, d) => a + policyFeeling(p, d.id), 0);
+  const fallback = others.find((d) => d.initial);
+  return (fallback ? policyFeeling(p, fallback.id) : 0) - policyFeeling(p, id);
+}
+
+/** A preference this strong settles the matter for a person, whatever their appetite for change. */
+export const DECIDED = 1;
+
+/**
+ * How one person feels about a change, as opposed to living under a policy. Someone who clearly
+ * likes or dislikes what it would bring feels exactly that. Someone with no strong view goes by
+ * their appetite for change itself: the curious welcome anything new, the conforming resist it,
+ * and the hungry will try anything. This is opinion, not behaviour: someone can oppose a law and
+ * obey it, or want one and break it.
+ */
+export function feelingAboutChange(s: GameState, p: Person, id: string, kind: 'enact' | 'repeal'): number {
+  const f = preference(s, p, id, kind);
+  if (Math.abs(f) >= DECIDED) return f;
   return f + ((expressed(p, 'curiosity') - expressed(p, 'conformity')) / 50) * 2 + p.hunger / 20;
 }
 
@@ -88,8 +97,8 @@ function orphaned(active: string[]): PolicyDef[] {
   return active.map((id) => POLICY_BY_ID[id]).filter((d) => requirementsMet(d, active, null) != null);
 }
 
-/** Why a policy cannot be enacted right now, or null if it can. */
-export function enactBlocker(s: GameState, id: string): string | null {
+/** Why a policy could not be enacted whatever the government had to spend, or null if only the price stands in the way. */
+export function enactBar(s: GameState, id: string): string | null {
   const def = POLICY_BY_ID[id];
   if (!def) return 'Unknown policy.';
   if (s.policies.includes(id)) return 'Already in force.';
@@ -100,18 +109,33 @@ export function enactBlocker(s: GameState, id: string): string | null {
     const broken = orphaned(after);
     if (broken.length) return `${broken[0].name} depends on what this would replace.`;
   }
+  return null;
+}
+
+/** Why a policy cannot be enacted right now, or null if it can. */
+export function enactBlocker(s: GameState, id: string): string | null {
+  const bar = enactBar(s, id);
+  if (bar) return bar;
+  const def = POLICY_BY_ID[id];
   const cost = policyCost(s, def);
   if (s.authority < cost) return `Needs ${cost} authority.`;
   if (def.materialCost && s.materials < def.materialCost) return `Needs ${def.materialCost} materials.`;
   return null;
 }
 
-export function repealBlocker(s: GameState, id: string): string | null {
+export function repealBar(s: GameState, id: string): string | null {
   const def = POLICY_BY_ID[id];
   if (!def || !s.policies.includes(id)) return 'Not in force.';
   if (def.group && def.initial) return 'This is the default. Replace it with an alternative instead.';
   const broken = orphaned(s.policies.filter((p) => p !== id));
   if (broken.length) return `${broken[0].name} depends on it.`;
+  return null;
+}
+
+export function repealBlocker(s: GameState, id: string): string | null {
+  const bar = repealBar(s, id);
+  if (bar) return bar;
+  const def = POLICY_BY_ID[id];
   const cost = repealCost(s, def);
   if (s.authority < cost) return `Needs ${cost} authority.`;
   return null;

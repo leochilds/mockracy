@@ -1,3 +1,4 @@
+import { FIRST_DEMAND } from './demands';
 import { newGame } from './setup';
 import { step } from './step';
 import type { Action, GameState } from './types';
@@ -32,6 +33,10 @@ export function adoptState(state: GameState): GameState {
   const s = structuredClone(state);
   s.combinations ??= [];
   s.enmity ??= 15;
+  if (s.demand === undefined) s.demand = null;
+  // An older game is given the same breathing space as a new one.
+  s.demandRest ??= s.quarter + FIRST_DEMAND;
+  s.refused ??= {};
   for (const p of s.people) {
     p.status ??= 'free';
     p.boundSince ??= -1;

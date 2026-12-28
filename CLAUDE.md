@@ -32,6 +32,12 @@ people changes how it behaves through nature (inherited traits) and nurture (pol
   they do not flicker. Their `effects` are summed by `eff` along with policies', and their `nurture` shapes
   children. Give each new one a scenario in `features/combinations.feature`, and check how often it appears
   with `npm run balance`.
+- **The tribe asks.** `state.demand` is a popular change someone has put to the government (`src/sim/demands.ts`):
+  one that at least 60% of members want and that could be made. It is kept by making the change, ignored after
+  a year, and dropped if the tribe stops wanting it. Who speaks and what is at stake are data on each form of
+  governance (`demand` in `src/content/governance.ts`). Raising one uses no randomness.
+- **For and against.** `feelingAboutChange` (`src/sim/policies.ts`): someone who clearly likes or dislikes what a
+  change brings (by `DECIDED` or more) is for or against it; appetite for change only sways those with no strong view.
 - **Content is data.** Policies, governance forms and events live in `src/content`.
 - Each turn is one quarter. Ages are stored in quarters.
 

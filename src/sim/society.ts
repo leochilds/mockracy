@@ -131,7 +131,7 @@ const weightOf = (v: number, unit: number) => Math.max(1, Math.min(3, Math.round
 
 /** How the adults of this tribe feel about a policy: it depends on who they are. */
 export function policyFeelings(s: GameState, id: string): { like: number; dislike: number; average: number } {
-  const feelings = adults(s).map((p) => policyFeeling(p, id));
+  const feelings = members(s).map((p) => policyFeeling(p, id));
   return { like: feelings.filter((f) => f >= 1).length, dislike: feelings.filter((f) => f <= -1).length, average: avg(feelings) };
 }
 
@@ -148,7 +148,7 @@ export function policyLinks(s: GameState, id: string): SocietyLink[] {
     link(`trait:${t}`, v, 4, `Children raised under it grow up with ${v > 0 ? 'more' : 'less'} ${t}; adults shift slowly.`);
   }
   const feel = policyFeelings(s, id);
-  if (Math.abs(feel.average) >= 0.5) link('feeling:approval', feel.average, 3, `${feel.like} adults like it and ${feel.dislike} dislike it, given who they are.`);
+  if (Math.abs(feel.average) >= 0.5) link('feeling:approval', feel.average, 3, `${feel.like} adult members like it and ${feel.dislike} dislike it, given who they are.`);
   link('feeling:fear', def.fear ?? 0, 4, 'It makes people more afraid of the government.');
 
   const e = def.effects ?? {};

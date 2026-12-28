@@ -6,6 +6,9 @@ import type { GameWorld } from '../support/world';
 let opened: OpenedGame;
 let expected: GameState;
 
+/** For steps elsewhere that open a save of their own. */
+export const setOpened = (o: OpenedGame) => (opened = o);
+
 const save = (world: GameWorld) => saveGame({ seed: world.seed, earlier: 0, base: null, actions: world.actions, state: world.state });
 
 Then('saving and opening the game gives an identical state', function (this: GameWorld) {

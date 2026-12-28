@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { GOVERNANCE } from '../content/governance';
 import { ERA_POPULATION, authorityCap, authorityIncome, authoritySources, avgApproval, avgFear, conspirators, has, person, policyFeeling, restless, situations, visibleCombinations, type GameState } from '../sim';
 import { HistoryChart, TraitChart } from './Charts';
+import { DemandCard } from './DemandCard';
 import { EndScreen } from './EndScreen';
 import { EventModal } from './EventModal';
 import { PersonCard } from './PersonCard';
@@ -188,6 +189,7 @@ export function Dashboard({ game }: { game: GameApi }) {
         </section>
 
         <section className="col col-policy">
+          <DemandCard state={state} game={game} onSelect={setSelected} />
           <div className="card authority" aria-label="Authority">
             <div className="row-between">
               <h2>Authority</h2>

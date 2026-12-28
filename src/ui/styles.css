@@ -289,3 +289,17 @@ h4 { margin: 0 0 4px; font-size: 0.86rem; font-weight: 700; }
 .save-now { font-size: 0.74rem; font-weight: 700; border-radius: 999px; padding: 1px 9px; margin-left: 8px; background: var(--ochre); }
 .save-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .replay-body h3 { margin-top: 6px; }
+
+/* What the tribe asks */
+.demand { border: 2px solid var(--moss); display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.demand .row-between { width: 100%; }
+.demand p { margin: 0; }
+.demand-due { font-size: 0.86rem; font-weight: 600; background: var(--ochre); border-radius: 999px; padding: 2px 10px; white-space: nowrap; }
+.stakes { margin: 0; width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.stake { border-left: 3px solid var(--good); padding-left: 10px; font-size: 0.9rem; }
+.stake-bad { border-left-color: var(--bad); }
+.stake dt { font-weight: 600; }
+.stake dd { margin: 2px 0 0; }
+.asked-tag { margin-left: 8px; font-size: 0.74rem; font-weight: 600; background: var(--ochre); border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
+.asked-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #b7791f; margin-left: 6px; }
+@media (max-width: 520px) { .stakes { grid-template-columns: 1fr; } }

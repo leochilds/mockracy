@@ -3,7 +3,7 @@
 // not optimal. Used to find the typical game, not the best one.
 import { EVENT_BY_ID, defenceStrength } from '../src/content/events';
 import { POLICIES, POLICY_BY_ID } from '../src/content/policies';
-import { enactBlocker, newGame, policyLinks, situations, step, type Action, type Fact, type GameState, type GovernanceId } from '../src/sim';
+import { enactBlocker, repealBlocker, newGame, policyLinks, situations, step, type Action, type Fact, type GameState, type GovernanceId } from '../src/sim';
 
 /** A small generator for the player's own whims, separate from the game's. */
 function whim(seed: number) {
@@ -101,6 +101,7 @@ export function playAs(seed: number, form: GovernanceId, mind: number, maxQuarte
   };
   act({ type: 'ChooseGovernance', form });
   let target: string | null = null;
+  const dropped = new Set<string>();
   while (s.phase !== 'ended' && s.quarter < maxQuarters) {
     if (s.phase === 'event') {
       const e = s.pendingEvent!;
@@ -111,11 +112,21 @@ export function playAs(seed: number, form: GovernanceId, mind: number, maxQuarte
       act({ type: 'ResolveEvent', choice: order.find((i) => choices[i] && !choices[i].blocked?.(s)) ?? choices.findIndex((c) => !c.blocked?.(s)) });
       continue;
     }
+    // Most players give the tribe what it asks for when they can pay, unless it goes against the grain of how they rule.
+    const d = s.demand;
+    if (d && !style.never.includes(d.policy) && !(d.kind === 'repeal' && style.favourites.includes(d.policy)) && roll() < 0.6) {
+      if (!(d.kind === 'enact' ? enactBlocker(s, d.policy) : repealBlocker(s, d.policy))) {
+        act({ type: d.kind === 'enact' ? 'EnactPolicy' : 'RepealPolicy', id: d.policy });
+        // Having given way, they do not bring it straight back.
+        if (d.kind === 'repeal') dropped.add(d.policy);
+        if (target && !considers(s, style, target)) target = null;
+      }
+    }
     // Decide what to work towards, then enact it once it can be afforded. Sometimes the player just waits.
     for (let n = 0; n < 2; n++) {
       if (target && !considers(s, style, target)) target = null;
       if (!target) {
-        const options = POLICIES.filter((p) => considers(s, style, p.id));
+        const options = POLICIES.filter((p) => !dropped.has(p.id) && considers(s, style, p.id));
         const weights = options.map((p) => want(s, style, p.id));
         let pick = roll() * weights.reduce((a, b) => a + b, 0);
         target = options.find((_, i) => (pick -= weights[i]) <= 0)?.id ?? null;

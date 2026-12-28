@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { Given, Then, When } from '@cucumber/cucumber';
 import { obeyChance } from '../../src/sim/behaviour';
 import { die } from '../../src/sim/demography';
-import { authorityIncome, authoritySources, avg, baseCost, consent, person, policyCost, repealCost } from '../../src/sim';
+import { authorityIncome, authoritySources, avg, baseCost, consent, person, policyCost, policyFeelings, repealCost } from '../../src/sim';
 import { POLICY_BY_ID } from '../../src/content/policies';
 import type { GameWorld } from '../support/world';
 import { withCtx } from './people.steps';
@@ -167,4 +167,9 @@ Then('nobody is openly against enacting {string}', function (this: GameWorld, id
   const c = consent(this.state, id);
   assert.equal(c.against, 0);
   assert.ok(c.silenced > 0);
+});
+
+Then('as many members are against enacting {string} as dislike it', function (this: GameWorld, id: string) {
+  const c = consent(this.state, id, 'enact');
+  assert.equal(c.against + c.silenced, policyFeelings(this.state, id).dislike);
 });

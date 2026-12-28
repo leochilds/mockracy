@@ -4,6 +4,7 @@ import { earnFreedom, flight, trials } from './bondage';
 import { agePeople, births, deaths, migration, pairUp, updateHealth } from './demography';
 import { assignRoles, distribute, produce } from './economy';
 import { collectAuthority, succession, updateOpinion } from './politics';
+import { demands } from './demands';
 import { checkEndings } from './endings';
 import { drawEvent } from './events';
 import { summarise } from './setup';
@@ -33,6 +34,7 @@ export function runQuarter(ctx: Ctx): void {
   s.quarter += 1;
   // What the season has made of the tribe is settled before anything new arrives.
   refreshCombinations(ctx);
+  demands(ctx);
   drawEvent(ctx);
   checkEndings(ctx, true);
   s.history.push(summarise(s));

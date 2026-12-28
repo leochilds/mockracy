@@ -11,6 +11,7 @@ export const GOVERNANCE: Record<GovernanceId, GovernanceDef> = {
     discounts: { 'Belief and custom': 0.7, 'Family and upbringing': 0.8 },
     baseFear: 8,
     plotFactor: 0.5,
+    demand: { who: 'the older heads of the tribe', kept: { approval: 3, authority: 2 }, ignored: { approval: -4, authority: -6, fear: 0, speaker: 0 } },
   },
   leader: {
     id: 'leader',
@@ -22,6 +23,7 @@ export const GOVERNANCE: Record<GovernanceId, GovernanceDef> = {
     discounts: { 'Sharing and property': 0.7, Outsiders: 0.8 },
     baseFear: 4,
     plotFactor: 1,
+    demand: { who: 'the tribe', kept: { approval: 6, authority: 0 }, ignored: { approval: -10, authority: 0, fear: 0, speaker: 0 } },
   },
   strongest: {
     id: 'strongest',
@@ -33,6 +35,7 @@ export const GOVERNANCE: Record<GovernanceId, GovernanceDef> = {
     discounts: { Law: 0.7, Belonging: 0.8 },
     baseFear: 34,
     plotFactor: 2.2,
+    demand: { who: 'those strong enough to say it to your face', kept: { approval: 4, authority: 0 }, ignored: { approval: -4, authority: 0, fear: -6, speaker: -30 } },
   },
 };
 
