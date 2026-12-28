@@ -271,6 +271,46 @@ Feature: Strengths and dangers
     Then "desperation" does not hold
     And "desperation" is nearly there
 
+  Scenario: Clans tied to each other by marriage, with nothing against the government, are bound together
+    Given a village with seed 42 ruled by the eldest
+    And half of all couples are between two clans
+    And the bad blood between the two largest clans is 30
+    When the tribe takes stock
+    Then "bound_by_marriage" holds
+    When clans are tended for 2 seasons
+    Then the bad blood between the two largest clans is below 24
+
+  Scenario: Marriage ties do not bind clans that hold a grievance
+    Given a village with seed 42 ruled by the eldest
+    And half of all couples are between two clans
+    And the largest clan has a grievance of 60
+    When the tribe takes stock
+    Then "bound_by_marriage" does not hold
+
+  Scenario: One clan with most of the people and most of the wealth stands above the rest
+    Given a village with seed 42 ruled by the eldest
+    And the largest clan is half the village
+    And the largest clan holds 20 wealth each while the rest hold 1
+    When the tribe takes stock
+    Then "one_clan_above" holds
+    And "combination:one_clan_above" is linked to "situation:grievance" in the picture of society
+
+  Scenario: A large clan that is no richer than the rest is only large
+    Given a village with seed 42 ruled by the eldest
+    And the largest clan is half the village
+    And every adult holds 5 wealth
+    When the tribe takes stock
+    Then "one_clan_above" does not hold
+
+  Scenario: Feuding clans that also hate the government are at each other's throats
+    Given a village with seed 42 ruled by the eldest
+    And the bad blood between the two largest clans is 70
+    And the largest clan has a grievance of 60
+    And the tribe's "violence" is noted
+    When the tribe takes stock
+    Then "clans_at_throats" holds
+    And the tribe's "violence" has risen
+
   Scenario: A game with strengths and dangers still replays exactly
     Given a tribe with seed 42 ruled by the strongest
     And everyone in the tribe has natural Aggression 65

@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { GOVERNANCE } from '../content/governance';
-import { AGGRIEVED, GAP_WIDE, isAdult, standing, ERA_POPULATION, FEUD, TOWN_POPULATION, folk, inEra, quarrels, authorityCap, authorityIncome, authoritySources, avgApproval, avgFear, conspirators, has, person, policyFeeling, restless, situations, visibleCombinations, type GameState } from '../sim';
+import { PATIENCE, AGGRIEVED, GAP_WIDE, isAdult, standing, ERA_POPULATION, FEUD, TOWN_POPULATION, folk, inEra, quarrels, authorityCap, authorityIncome, authoritySources, avgApproval, avgFear, conspirators, has, person, policyFeeling, restless, situations, visibleCombinations, type GameState } from '../sim';
 import { HistoryChart, TraitChart } from './Charts';
 import { DemandCard } from './DemandCard';
 import { EndScreen } from './EndScreen';
@@ -74,7 +74,7 @@ function watchList(s: GameState): string[] {
   if (angry.length >= 3) out.push(`${angry.length} slaves are neither afraid nor reconciled enough to be relied on. They may rise together.`);
   if (s.enmity >= 40) out.push(`The neighbours have reason to hate the ${folk(s)} (enmity ${Math.round(s.enmity)} of 100). Expect raiders more often, and more of them.`);
   for (const q of quarrels(s).filter((x) => x.level >= FEUD)) out.push(`There is a feud between ${q.a.name} and ${q.b.name} (bad blood ${Math.round(q.level)} of 100). Their people seek each other out, and every killing deepens it.`);
-  for (const c of s.clans.filter((x) => x.grievance >= AGGRIEVED)) out.push(`${c.name} hold a grievance against your government (${Math.round(c.grievance)} of 100)${c.wrongs[0] ? `: ${c.wrongs[0].text}` : ''}. Every member of the clan thinks less of you for it.`);
+  for (const c of s.clans.filter((x) => x.grievance >= AGGRIEVED)) out.push(`${c.name} hold a grievance against your government (${Math.round(c.grievance)} of 100)${c.wrongs[0] ? `: ${c.wrongs[0].text}` : ''}. Every member of the clan thinks less of you for it.${c.sore >= PATIENCE / 2 ? ` They have been aggrieved for ${c.sore} seasons; after ${PATIENCE} they will leave or back a challenger.` : ''}`);
   if (s.wealth.gap >= GAP_WIDE) out.push(`A few hold most of what has been put by (gap ${s.wealth.gap} of 100). The poor think less of you for it and have begun to steal from the rich.`);
   if (s.game < 35) out.push('Game is getting scarce. Hunters are bringing back less.');
   if (s.lastFed < 0.9) out.push(`The ${folk(s)} is not getting enough to eat. Hungry people stop having children, break laws and leave.`);

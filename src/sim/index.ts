@@ -16,4 +16,4 @@ export { situations, policyLinks, policyFeelings, societyLinks, combinationLinks
 export { readCombinations, visibleCombinations, refreshCombinations, partValue, HOLD, NEAR, type CombinationReading, type PartReading } from './combinations';
 export { admit, bind, dependants, earnFreedom, enslave, flight, flightChance, keepsSlaves, release, restless, slaveStrength, trialChance, trials, PROBATION, SERVICE } from './bondage';
 export { saveGame, openSave, replayFrom, startOf, adoptState, type SavedGame, type OpenedGame } from './save';
-export { popularChanges, demandMet, demandText, demandStakes, POPULAR, TERM, FIRST_DEMAND, type PopularChange } from './demands';
+export { popularChanges, demandMet, demandText, demandStakes, clanAsks, CLAN_KEPT, CLAN_IGNORED, CLAN_QUORUM, POPULAR, TERM, FIRST_DEMAND, type PopularChange } from './demands';

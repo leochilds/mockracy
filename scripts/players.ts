@@ -3,7 +3,7 @@
 // not optimal. Used to find the typical game, not the best one.
 import { EVENT_BY_ID, defenceStrength } from '../src/content/events';
 import { POLICIES, POLICY_BY_ID } from '../src/content/policies';
-import { enactBlocker, repealBlocker, newGame, policyLinks, situations, step, welcome, type Action, type Fact, type GameState, type GovernanceId } from '../src/sim';
+import { avgApproval, clansAgainst, enactBlocker, repealBlocker, newGame, policyLinks, situations, step, welcome, type Action, type Fact, type GameState, type GovernanceId } from '../src/sim';
 
 /** A small generator for the player's own whims, separate from the game's. */
 function whim(seed: number) {
@@ -79,7 +79,9 @@ function want(s: GameState, style: Style, id: string): number {
   // Anyone can see that the tribe grows faster when strangers may join it.
   if (def.effects?.immigration != null) need += (def.effects.immigration - 1) * 0.5;
   const favourite = style.favourites.includes(id) ? 2.5 : 1;
-  return Math.max(0.05, (style.affinity[def.category] ?? 1) * favourite * (1 + need));
+  // The panel warns when a whole clan is against a change. Most players heed it most of the time; the forceful less so.
+  const crossed = s.clans.length && clansAgainst(s, id, 'enact').length ? (style === STYLES.strongest ? 0.5 : 0.15) : 1;
+  return Math.max(0.05, (style.affinity[def.category] ?? 1) * favourite * (1 + need)) * crossed;
 }
 
 export interface Played {
@@ -123,6 +125,10 @@ export function playAs(seed: number, form: TribeForm, mind: number, maxQuarters:
         const r = roll();
         order = form === 'strongest' ? (r < 0.7 ? [0] : [3]) : r < 0.5 ? [2, 0] : r < 0.75 ? [0] : r < 0.9 ? [1] : [3];
       }
+      // A clan out of patience: the peaceable make amends where they can, the strong let them go or face them.
+      if (e.id === 'clan_leaves') order = form === 'strongest' ? [1] : [0, 2, 1];
+      // The share standing with the leader is on the screen: even the strong do not face a clan's challenger when most would not back them.
+      if (e.id === 'clan_challenger') order = form === 'strongest' && avgApproval(s) >= 50 ? [0] : form === 'strongest' ? [2, 1, 0] : [1, 0];
       if (e.id === 'clan_feud') order = form === 'elder' ? [1, 0, 2] : form === 'leader' ? [3, 1, 0, 2] : [0, 2];
       if (e.id === 'rival_raid') order = defenceStrength(s) >= e.data.strength * (form === 'strongest' ? 0.85 : 1.2) ? [0] : [2, 1, 0];
       act({ type: 'ResolveEvent', choice: order.find((i) => choices[i] && !choices[i].blocked?.(s)) ?? choices.findIndex((c) => !c.blocked?.(s)) });

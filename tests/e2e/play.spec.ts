@@ -393,3 +393,29 @@ test('Given a tribe, when I open property, then land and inheritance are not off
   await expect(page.locator('[data-policy="household_land"]')).toHaveCount(0);
   await expect(page.getByLabel('Shade by').locator('option[value="wealth"]')).toHaveCount(0);
 });
+
+test('Given a village where a clan has asked for something, when I look, then I see what the clan and the village each want and the ways of clans', async ({ page }) => {
+  const { readFileSync } = await import('node:fs');
+  await page.evaluate((t) => localStorage.setItem('mockracy.playthrough', t), readFileSync('tests/fixtures/clan-asks.json', 'utf8'));
+  await page.goto('/');
+  const asks = page.getByLabel('A clan asks', { exact: true });
+  await expect(asks).toBeVisible();
+  await expect(asks.getByRole('heading')).toContainText('kin ask');
+  await expect(asks).toContainText('speaks for the clan');
+  await expect(asks).toContainText('In the village as a whole');
+  await expect(asks).toContainText('The clan’s grievance falls by 8');
+  await expect(asks).toContainText('The clan’s grievance rises by 12');
+  await shot(page, '22-clan-asks');
+  // The ways of clans have a place of their own among the policies.
+  await page.getByRole('tab', { name: /^Clans/ }).click();
+  await expect(page.getByRole('group', { name: 'How descent is counted' })).toContainText('In force');
+  await expect(page.getByRole('group', { name: 'Whom people may marry' }).locator('[data-policy]')).toHaveCount(3);
+  await expect(page.locator('[data-policy="feast_of_clans"]')).toBeVisible();
+  await shot(page, '23-clan-policies');
+});
+
+test('Given a tribe, when I look at the policies, then the ways of clans are not among them', async ({ page }) => {
+  await page.getByRole('article').filter({ hasText: 'A natural leader' }).getByRole('button', { name: 'Govern this way' }).click();
+  await expect(page.getByRole('tab', { name: /^Belonging/ })).toBeVisible();
+  await expect(page.getByRole('tab', { name: /^Clans/ })).toHaveCount(0);
+});

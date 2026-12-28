@@ -1,5 +1,5 @@
 import type { Clan, GameState, Person } from './types';
-import { avg, clamp, fact, isAdult, isFree, person, years, type Ctx } from './util';
+import { avg, clamp, eff, expressed, fact, isAdult, isFree, person, round1, years, type Ctx } from './util';
 
 /** Bad blood at or past this is a feud: it is told, and can come before the government. */
 export const FEUD = 40;
@@ -161,7 +161,7 @@ export function foundClans(ctx: Ctx): void {
     let name = `${head.name}\u2019s kin`;
     if (used.has(name)) name = `${head.name} the younger\u2019s kin`;
     used.add(name);
-    const clan: Clan = { id: id++, name, founder: head.name, headId: isAdult(head) ? head.id : null, grievance: 0, wrongs: [] };
+    const clan: Clan = { id: id++, name, founder: head.name, headId: isAdult(head) ? head.id : null, grievance: 0, wrongs: [], sore: 0 };
     s.clans.push(clan);
     for (const p of people) p.clan = clan.id;
   }
@@ -188,7 +188,9 @@ export function tendClans(ctx: Ctx): void {
     if (p.clan != null) continue;
     const mother = p.motherId != null ? byId.get(p.motherId) : undefined;
     const partner = p.partnerId != null ? byId.get(p.partnerId) : undefined;
-    if (!isAdult(p) && mother?.clan != null) p.clan = mother.clan;
+    const father = p.fatherId != null ? byId.get(p.fatherId) : undefined;
+    const line = eff(s, 'paternal') ? (father?.clan ?? mother?.clan) : mother?.clan;
+    if (!isAdult(p) && line != null) p.clan = line;
     else if (isAdult(p) && partner?.clan != null) {
       // Marrying in is how someone without kin here comes to have some.
       p.clan = partner.clan;
@@ -202,6 +204,19 @@ export function tendClans(ctx: Ctx): void {
     if (parent) p.clan = parent.clan;
   }
 
+  // Where clans adopt, grown people without kin are taken in by the smallest clans, and their children with them.
+  if (eff(s, 'adopt') && s.clans.length) {
+    const strays = s.people.filter((p) => isFree(p) && isAdult(p) && p.clan == null);
+    const sizes = new Map(s.clans.map((c) => [c.id, clanPeople(s, c.id).length]));
+    for (const p of strays) {
+      const into = s.clans.reduce((a, b) => (sizes.get(b.id)! < sizes.get(a.id)! ? b : a));
+      const kin = [p, ...s.people.filter((q) => q.clan == null && isFree(q) && (q.id === p.partnerId || (!isAdult(q) && (q.motherId === p.id || q.fatherId === p.id))))];
+      for (const q of kin) q.clan = into.id;
+      sizes.set(into.id, sizes.get(into.id)! + kin.length);
+    }
+    if (strays.length) fact(ctx, { type: 'clan_joined', who: strays.map((p) => p.id), ref: 'adopted', tone: 'good', text: `${strays.length} ${strays.length === 1 ? 'person' : 'people'} without kin here ${strays.length === 1 ? 'was' : 'were'} taken in by the clans.` });
+  }
+
   // Enough people with no kin here become kin to each other.
   const loose = s.people.filter((p) => isFree(p) && p.clan == null);
   if (loose.length >= UNATTACHED && s.clans.length < CLAN_MAX) {
@@ -209,7 +224,7 @@ export function tendClans(ctx: Ctx): void {
     if (head) {
       const taken = new Set(s.clans.map((c) => c.name));
       const name = taken.has(`${head.name}\u2019s kin`) ? `${head.name} the younger\u2019s kin` : `${head.name}\u2019s kin`;
-      const clan: Clan = { id: Math.max(0, ...s.clans.map((c) => c.id)) + 1, name, founder: head.name, headId: head.id, grievance: 0, wrongs: [] };
+      const clan: Clan = { id: Math.max(0, ...s.clans.map((c) => c.id)) + 1, name, founder: head.name, headId: head.id, grievance: 0, wrongs: [], sore: 0 };
       s.clans.push(clan);
       for (const p of loose) p.clan = clan.id;
       fact(ctx, { type: 'clan_founded', ref: String(clan.id), who: [head.id], tone: 'neutral', text: `${loose.length} people with no kin here now stand together as a clan of their own: ${name}.` });
@@ -240,9 +255,65 @@ export function tendClans(ctx: Ctx): void {
     if (hunger >= fedAll + 10 && hunger >= 15) wrong(ctx, c.id, 2, 'they go hungry while others eat');
     else soothe(ctx, c.id, 0.5);
   }
-  // Bad blood cools when nothing feeds it; faster where a wrong can be paid for.
-  const cooling = s.policies.includes('restitution') ? 4 : 2;
+  // Where one clan rules by right and takes the best of everything, the others keep count.
+  if (eff(s, 'privilege') && s.rulingClan != null) {
+    for (const c of s.clans) if (c.id !== s.rulingClan) resent(ctx, c, PRIVILEGE + eff(s, 'resentment'), 'the ruling clan takes the best of everything');
+  } else if (eff(s, 'resentment')) {
+    const top = clansBySize(s)[0];
+    for (const c of s.clans) if (c.id !== top.id) resent(ctx, c, eff(s, 'resentment'), `${top.name} stand above everyone else`);
+  }
+  // Bad blood cools when nothing feeds it; faster where a wrong can be paid for, or where the clans are kin to each other.
+  const cooling = (s.policies.includes('restitution') ? 4 : 2) + eff(s, 'kinship');
   for (const q of quarrels(s)) stir(ctx, q.a.id, q.b.id, -cooling);
+  // A clan counts the seasons it has been aggrieved.
+  for (const c of s.clans) c.sore = c.grievance >= AGGRIEVED ? c.sore + 1 : 0;
+}
+
+/** A standing resentment is as far as envy goes by itself: it takes a wrong done to a clan to carry it further. */
+export const RESENTMENT = 30;
+
+/** Add to what a clan holds against the government for how things stand, not for anything done to it. It stops at a standing resentment. */
+export function resent(ctx: Ctx, c: Clan, amount: number, why: string): void {
+  if (c.grievance < RESENTMENT) wrong(ctx, c.id, Math.min(amount, RESENTMENT - c.grievance), why);
+}
+
+/** What privileges for the ruling clan add to every other clan's grievance each season. */
+export const PRIVILEGE = 1.5;
+/** Seasons a clan stays aggrieved before it acts. */
+export const PATIENCE = 8;
+/** A clan whose people are at least this bold and fierce on average backs a challenger; a milder one leaves. */
+export const FIERCE = 55;
+
+/** The clan that has been aggrieved longest, if any has run out of patience. */
+export function soreClan(s: GameState): Clan | undefined {
+  const out = s.clans.filter((c) => c.sore >= PATIENCE && clanMembers(s, c.id).length >= 3);
+  return out.length ? out.reduce((a, b) => (b.sore > a.sore ? b : a)) : undefined;
+}
+
+/** Whether a clan out of patience fights or leaves. Where the heads sit in council there is nobody to overthrow. */
+export function fights(s: GameState, clan: number): boolean {
+  if (s.governance === 'council') return false;
+  const grown = clanMembers(s, clan);
+  return avg(grown.map((p) => (expressed(p, 'boldness') + expressed(p, 'aggression')) / 2)) >= FIERCE;
+}
+
+/** What a killing across clans costs the killer's clan where there is a blood price. */
+export const BLOOD_PRICE = 10;
+
+/** How much of all marriages within the clans join two different clans, 0 to 100. */
+export function tiesShare(s: GameState): number {
+  const wed = s.people.filter((p) => p.clan != null && p.partnerId != null && person(s, p.partnerId)?.clan != null);
+  return wed.length ? Math.round((wed.filter((p) => person(s, p.partnerId)!.clan !== p.clan).length / wed.length) * 100) : 0;
+}
+
+/** The share of the clans' people, and of their wealth, that belongs to the largest clan: 0 to 100 each. */
+export function topClan(s: GameState): { people: number; wealth: number } {
+  const top = clansBySize(s)[0];
+  if (!top) return { people: 0, wealth: 0 };
+  const all = s.people.filter((p) => p.clan != null && isAdult(p));
+  const mine = all.filter((p) => p.clan === top.id);
+  const held = all.reduce((a, p) => a + p.wealth, 0);
+  return { people: all.length ? Math.round((mine.length / all.length) * 100) : 0, wealth: held > 0 ? Math.round((mine.reduce((a, p) => a + p.wealth, 0) / held) * 100) : 0 };
 }
 
 /** A feast, or anything else that brings the whole village together, eases what lies between people. */
@@ -255,6 +326,20 @@ export function reconcile(ctx: Ctx, amount: number): void {
 /** A fight or a killing between people of two clans is a matter between the clans. */
 export function clanBlow(ctx: Ctx, attacker: Person, victim: Person, killed: boolean): void {
   if (attacker.clan == null || victim.clan == null || attacker.clan === victim.clan) return;
+  const { s } = ctx;
+  // Where a killing can be paid for between clans, the killer's kin pay and the matter is mostly closed.
+  if (killed && eff(s, 'bloodPrice')) {
+    const payers = clanMembers(s, attacker.clan).filter((p) => p.wealth > 0);
+    const held = payers.reduce((a, p) => a + p.wealth, 0);
+    const paid = Math.min(BLOOD_PRICE, held);
+    if (paid > 0) {
+      for (const p of payers) p.wealth = round1(p.wealth - (paid * p.wealth) / held);
+      const kin = clanMembers(s, victim.clan);
+      for (const p of kin) p.wealth = round1(p.wealth + paid / kin.length);
+      fact(ctx, { type: 'blood_price', who: [attacker.id], ref: String(victim.clan), amount: round1(paid), tone: 'neutral', text: `${clanById(s, attacker.clan)!.name} paid ${clanById(s, victim.clan)!.name} a blood price of ${round1(paid)} for the killing of ${victim.name}.` });
+      return stir(ctx, attacker.clan, victim.clan, 6);
+    }
+  }
   stir(ctx, attacker.clan, victim.clan, killed ? 15 : 3);
 }
 

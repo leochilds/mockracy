@@ -29,6 +29,7 @@ const MEASURES: Record<string, (s: GameState) => number> = {
   wasting: (s) => -avg(s.people.map((p) => healthChange(s, p))),
   'pull on raiders': (s) => raidWeight({ ...s, quarter: 20 }),
   'work done': (s) => 1 - eff(s, 'slack'),
+  violence: (s) => 1 + eff(s, 'violence'),
 };
 
 const measure = (world: GameWorld, name: string) => {

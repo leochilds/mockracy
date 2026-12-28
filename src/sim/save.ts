@@ -45,6 +45,8 @@ export function adoptState(state: GameState): GameState {
   if (s.rulingClan === undefined) s.rulingClan = null;
   if (s.heirId === undefined) s.heirId = null;
   s.largesse ??= 0;
+  s.askedByClan ??= false;
+  for (const c of s.clans) c.sore ??= 0;
   s.wealth ??= { gap: 0, mean: 0 };
   if (!s.era) {
     // Reaching 150 people used to end the game. Such a game is a village now, and can be carried on.

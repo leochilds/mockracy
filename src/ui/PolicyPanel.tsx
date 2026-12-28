@@ -14,6 +14,9 @@ const GROUP_NAME: Record<string, string> = {
   outsiders: 'How strangers are met',
   membership: 'How strangers become members',
   land: 'Who holds the land',
+  descent: 'How descent is counted',
+  marriage: 'Whom people may marry',
+  courts: 'Who judges',
   inheritance: 'Who inherits',
   slavery: 'Who can be owned',
 };
@@ -131,13 +134,13 @@ export function PolicyPanel({ state, game, onTrace }: { state: GameState; game: 
         {state.governance === 'council' ? 'Under the council a change costs less authority the more clans want it, and more the more are against.' : `A change costs less authority the more members of the ${folk(state)} want it, and more the more are against.`} Newcomers and slaves are not asked. About {obey}% of adults currently follow the {folk(state)}'s laws, whatever they think of them.
       </p>
       <div className="cats" role="tablist" aria-label="Policy categories">
-        {CATEGORIES.map((c) => {
+        {CATEGORIES.filter((c) => POLICIES.some((p) => p.category === c && (!p.requires?.era || p.requires.era === state.era))).map((c) => {
           const active = POLICIES.filter((p) => p.category === c && state.policies.includes(p.id)).length;
           return (
             <button key={c} type="button" role="tab" aria-selected={c === category} className={c === category ? 'on' : ''} onClick={() => setCategory(c)}>
               {c}
               {active > 0 && <span className="count">{active}</span>}
-              {state.demand && POLICY_BY_ID[state.demand.policy].category === c && <span className="asked-dot" aria-label={`The ${folk(state)} asks for something here`} />}
+              {state.demand && POLICY_BY_ID[state.demand.policy].category === c && <span className="asked-dot" aria-label={state.demand.clan != null ? 'A clan asks for something here' : `The ${folk(state)} asks for something here`} />}
             </button>
           );
         })}

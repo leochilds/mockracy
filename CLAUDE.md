@@ -54,6 +54,11 @@ people changes how it behaves through nature (inherited traits) and nurture (pol
   `state.rulingClan` / `heirId` belong to the chief's line, `state.largesse` to the giver. In stories,
   "a village ... ruled by the eldest" keeps the tribe's form (for rules true of any village) and
   "a village ... governed by "council"" chooses one.
+- **Clans ask and act.** A demand with `clan` set is one clan's wish (60% of its own members, most of the village
+  not): keeping it soothes the clan, ignoring it is a wrong. Clan and village asks take turns (`state.askedByClan`).
+  `Clan.sore` counts seasons at `AGGRIEVED` or more; at `PATIENCE` the events `clan_leaves` / `clan_challenger`
+  can fire (`fights` decides which). Use `resent` (stops at `RESENTMENT`) for grievance that comes from how things
+  stand, `wrong` for something done to a clan. Policies of category "Clans" are village-only.
 - **Wealth.** In a village a grown person who is not a slave holds `wealth` (`src/sim/wealth.ts`): what their
   household neither ate nor gave away. `state.wealth` (`gap`, a Gini coefficient 0 to 100, and `mean`) is measured
   each season; `standing(s, p)` is where someone stands against the average, and is zero for everyone while the gap

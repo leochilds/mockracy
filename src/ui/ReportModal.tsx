@@ -20,7 +20,7 @@ const GROUPS: { title: string; types: string[] }[] = [
   { title: 'Events', types: ['event_result', 'event_averted'] },
   { title: 'Strengths and dangers', types: ['combination_formed', 'combination_broken'] },
   { title: 'What the people ask', types: ['demand_raised', 'demand_kept', 'demand_ignored', 'demand_lapsed'] },
-  { title: 'Clans', types: ['clans_founded', 'clan_founded', 'feud_began', 'feud_ended', 'clan_aggrieved', 'clan_settled', 'clan_head', 'clan_joined', 'clan_gone'] },
+  { title: 'Clans', types: ['clans_founded', 'clan_founded', 'feud_began', 'feud_ended', 'clan_aggrieved', 'clan_settled', 'clan_head', 'clan_joined', 'clan_gone', 'blood_price'] },
   { title: 'Power', types: ['era_begins', 'governance_chosen', 'ending', 'warning', 'succession', 'vote'] },
   { title: 'Food and work', types: ['food', 'shared', 'slave_labour', 'hunger', 'feast', 'trade', 'raid_out', 'injury'] },
   { title: 'Wealth', types: ['largesse', 'levy', 'gifts', 'inherited'] },

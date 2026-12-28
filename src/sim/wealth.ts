@@ -1,4 +1,4 @@
-import { clanById, clanMembers, wrong } from './clans';
+import { clanById, clanMembers, resent, wrong } from './clans';
 import type { GameState, Person } from './types';
 import { clamp, eff, expressed, fact, has, isAdult, isFree, isSlave, measured, person, round1, season, type Ctx } from './util';
 
@@ -162,7 +162,7 @@ export function tendWealth(ctx: Ctx): void {
     };
     const mean = s.wealth.mean;
     const poorest = s.clans.map((c) => ({ c, w: perHead(c.id) })).sort((a, b) => a.w - b.w || a.c.id - b.c.id)[0];
-    if (poorest.w < mean * 0.5) wrong(ctx, poorest.c.id, 1.5, 'they are the poorest of the clans');
+    if (poorest.w < mean * 0.5) resent(ctx, poorest.c, 1.5, 'they are the poorest of the clans');
   }
 }
 

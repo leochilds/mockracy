@@ -63,7 +63,8 @@ function punish(ctx: Ctx, p: Person, offence: string, grave = false, caught = fa
 /** The government sends someone away for good. Their clan remembers it. */
 export function castOut(ctx: Ctx, p: Person, offence: string): void {
   fact(ctx, { type: 'exiled', who: [p.id], ref: offence, tone: 'bad', text: `${p.name} was exiled for ${offence}.` });
-  wrong(ctx, p.clan, 4, `${p.name} was exiled`);
+  // A clan remembers every member cast out, unless its own head did the judging.
+  if (!eff(ctx.s, 'ownJudges')) wrong(ctx, p.clan, eff(ctx.s, 'oneCourt') ? 6 : 4, `${p.name} was exiled`);
   removePeople(ctx.s, [p.id]);
 }
 

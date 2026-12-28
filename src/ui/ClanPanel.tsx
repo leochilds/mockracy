@@ -1,4 +1,4 @@
-import { AGGRIEVED, FEUD, avg, badBlood, clanMembers, clanPeople, clansBySize, marriageTies, person, type GameState } from '../sim';
+import { AGGRIEVED, FEUD, PATIENCE, avg, badBlood, clanMembers, clanPeople, clansBySize, marriageTies, person, type GameState } from '../sim';
 import { when } from './text';
 
 interface Props {
@@ -79,6 +79,11 @@ export function ClanPanel({ state, focus, onFocus, onSelect }: Props) {
             </ul>
           ) : (
             <p className="small muted">Nothing.</p>
+          )}
+          {shown.sore > 0 && (
+            <p className="small clan-warning">
+              Aggrieved for {shown.sore} {shown.sore === 1 ? 'season' : 'seasons'}. After {PATIENCE} a clan acts: a bold one backs a challenger against you, a cautious one leaves with all its people.
+            </p>
           )}
           <p className="small muted">Each point of grievance takes a quarter of a point from what every member thinks of you. It fades by one every two seasons if nothing adds to it.</p>
           <h4>How it stands with the other clans</h4>

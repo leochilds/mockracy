@@ -69,6 +69,8 @@ export interface Clan {
   grievance: number;
   /** What it holds against the government, most recent first. */
   wrongs: { text: string; quarter: number }[];
+  /** Seasons in a row it has been aggrieved. After two years it leaves, or backs someone against the government. */
+  sore: number;
 }
 
 export type EndingKind = 'deposed' | 'voted_out' | 'coup' | 'uprising' | 'assassinated' | 'slave_revolt' | 'overrun' | 'dissolved' | 'era_complete';
@@ -109,6 +111,8 @@ export interface Demand {
   /** The quarter it was raised, and the quarter it falls due. */
   since: number;
   due: number;
+  /** The clan that asks, when it is one clan's wish and not the village's. */
+  clan?: number | null;
 }
 
 export interface GameState {
@@ -124,6 +128,8 @@ export interface GameState {
   governance: GovernanceId | null;
   /** How the tribe was ruled before it became a village. */
   heritage: GovernanceId | null;
+  /** Whether the last thing asked of the government was asked by a clan: the village as a whole is heard next. */
+  askedByClan: boolean;
   /** Under the chief's line, the clan that rules. */
   rulingClan: number | null;
   /** Under the chief's line, who follows the chief: their nearest grown kin in the ruling clan, if any. */
@@ -222,6 +228,8 @@ export interface PolicyDef {
     minPop?: number;
     /** Only exists from this era on. */
     era?: Era;
+    /** Only under one of these forms of governance. */
+    governance?: GovernanceId[];
     /** All of these must be active. */
     policies?: string[];
     /** At least one of these must be active. */
@@ -232,7 +240,7 @@ export interface PolicyDef {
   /** Long-run push on nurtured traits, in trait points. */
   nurture?: Partial<Traits>;
   /** How people feel about the policy: a base, plus a weight per trait (applied to trait minus 50, over 50), plus a weight by wealth. */
-  approval?: { base?: number; byTrait?: Partial<Traits>; /** Added for the richest, taken from the poorest, where there is a gap between them. */ byWealth?: number };
+  approval?: { base?: number; byTrait?: Partial<Traits>; /** Added for the richest, taken from the poorest, where there is a gap between them. */ byWealth?: number; /** Added for the ruling clan's people, taken from everyone else's. */ byRulingClan?: number };
   /** Added to the fear people settle at. */
   fear?: number;
   /** Numeric modifiers read by the simulation. */
