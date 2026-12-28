@@ -1,7 +1,8 @@
 // Player models: how someone might plausibly play each form of governance. They read the same
 // picture of society the interface shows, favour the policies their form makes natural, and are
 // not optimal. Used to find the typical game, not the best one.
-import { EVENT_BY_ID, defenceStrength } from '../src/content/events';
+import { EVENT_BY_ID, defenceStrength, support } from '../src/content/events';
+import { GOVERNANCE } from '../src/content/governance';
 import { POLICIES, POLICY_BY_ID } from '../src/content/policies';
 import { stanceBlocker, avgApproval, clansAgainst, enactBlocker, repealBlocker, newGame, policyLinks, situations, step, welcome, type Action, type Fact, type GameState, type GovernanceId } from '../src/sim';
 
@@ -61,9 +62,19 @@ function considers(s: GameState, style: Style, id: string): boolean {
   if (def.group === 'settlement') {
     const now = SETTLEMENT_ORDER.findIndex((x) => s.policies.includes(x));
     if (SETTLEMENT_ORDER.indexOf(id) <= now) return false;
-  } else if (def.group && POLICIES.some((p) => p.group === def.group && !p.initial && s.policies.includes(p.id))) return false;
+  } else if (def.group) {
+    // A choice once made is kept, unless the picture shows it feeding something that has got out of hand and this would not.
+    const kept = POLICIES.find((p) => p.group === def.group && !p.initial && s.policies.includes(p.id));
+    if (kept && !(feeds(s, kept.id) && !feeds(s, id))) return false;
+  }
   const blocker = enactBlocker(s, id);
   return !blocker || (blocker.startsWith('Needs') && blocker.includes('authority'));
+}
+
+/** Does the picture of society show this policy feeding a situation that is nearly as bad as it gets? */
+function feeds(s: GameState, id: string): boolean {
+  const levels = new Map(situations(s).map((x) => [`situation:${x.id}`, x.level]));
+  return policyLinks(s, id).some((l) => l.sign > 0 && (levels.get(l.to) ?? 0) >= 85);
 }
 
 /** How much this player wants a policy: their leanings, plus what the picture of society is telling them. */
@@ -128,12 +139,14 @@ export function playAs(seed: number, form: TribeForm, mind: number, maxQuarters:
       // A clan out of patience: the peaceable make amends where they can, the strong let them go or face them.
       if (e.id === 'clan_leaves') order = form === 'strongest' ? [1] : [0, 2, 1];
       // The share standing with the leader is on the screen: even the strong do not face a clan's challenger when most would not back them.
-      if (e.id === 'clan_challenger') order = form === 'strongest' && avgApproval(s) >= 50 ? [0] : form === 'strongest' ? [2, 1, 0] : [1, 0];
+      if (e.id === 'clan_challenger') order = form === 'strongest' && (GOVERNANCE[s.governance!].byStrength ? avgApproval(s) >= 50 : support(s) >= 0.88) ? [0] : form === 'strongest' ? [1, 2, 0] : [1, 0];
       // Neighbours: the forceful refuse tribute and decline nothing that binds a neighbour; the rest pay and take people in.
       if (e.id === 'tribute_demand') order = form === 'strongest' ? [1] : defenceStrength(s) >= s.people.length * 0.3 && roll() < 0.4 ? [1] : [0];
       if (e.id === 'marriage_alliance') order = roll() < 0.5 ? [0] : [1];
       if (e.id === 'refugees') order = form === 'elder' ? [1, 0] : [0];
       if (e.id === 'neighbour_help') order = form === 'strongest' ? [0] : [1, 0];
+      // In a village the fight is not to the death but for the crowd, and the share standing with the leader is on the screen: the strong face a challenger only when most do.
+      if (e.id === 'challenger' && form === 'strongest' && !GOVERNANCE[s.governance!].byStrength) order = support(s) >= 0.8 ? [0, 1] : [1, 0];
       if (e.id === 'clan_feud') order = form === 'elder' ? [1, 0, 2] : form === 'leader' ? [3, 1, 0, 2] : [0, 2];
       if (e.id === 'rival_raid') order = defenceStrength(s) >= e.data.strength * (form === 'strongest' ? 0.85 : 1.2) ? [0] : [2, 1, 0];
       act({ type: 'ResolveEvent', choice: order.find((i) => choices[i] && !choices[i].blocked?.(s)) ?? choices.findIndex((c) => !c.blocked?.(s)) });

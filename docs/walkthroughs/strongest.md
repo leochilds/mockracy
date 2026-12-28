@@ -4,7 +4,7 @@ This is the most ordinary of 100 simulated games under this form of governance, 
 
 - **Tribe number:** 7
 - **This game:** a village in 102 seasons (25 years), ending with 151 people.
-- **All 100 games:** 98 reached a village, typically in 106 seasons (half of them between 94 and 118). 1 ended as "dissolved". 1 had still not got there after 240 seasons.
+- **All 100 games:** 98 reached a village, typically in 106 seasons (half of them between 94 and 117). 1 ended as "dissolved". 1 had still not got there after 240 seasons.
 
 ## How to follow it
 

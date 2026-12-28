@@ -1,3 +1,4 @@
+import { plotChance as chanceOfPlot } from './events';
 import { COMBINATION_BY_ID } from '../content/combinations';
 import { defenceStrength, raidStrength } from '../content/events';
 import { flightChance, restless } from './bondage';
@@ -61,7 +62,7 @@ export function situations(s: GameState): Situation[] {
   const runners = grownSlaves.filter((p) => flightChance(s, p) > 0.01);
   const uneasy = [...new Set([...angry, ...runners])];
   const sick = s.people.filter((p) => p.health < 60);
-  const plotChance = s.governance ? Math.min(0.35, 0.04 * plotters.length * GOVERNANCE[s.governance].plotFactor * Math.max(0.2, 1 + eff(s, 'plots'))) : 0;
+  const plotChance = chanceOfPlot(s);
   const foragers = s.people.filter((p) => p.role === 'forage');
   const hunters = s.people.filter((p) => p.role === 'hunt');
   const typicalRaid = Math.max(3, raidStrength(s) * 1.1);

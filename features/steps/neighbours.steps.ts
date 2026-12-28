@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { Given, Then, When } from '@cucumber/cucumber';
-import { clanById, clansBySize, coolNeighbours, foundNeighbours, openSave, raidTarget, restOf, syncEnmity, type GameState, type Neighbour, type Stance } from '../../src/sim';
+import { conspirators, members, clanById, clansBySize, coolNeighbours, foundNeighbours, openSave, raidTarget, restOf, syncEnmity, type GameState, type Neighbour, type Stance } from '../../src/sim';
+import { plotChance } from '../../src/sim/events';
 import { deepFreeze, type GameWorld } from '../support/world';
 import { FORMS, growVillage } from './clans.steps';
 
@@ -194,3 +195,23 @@ Then('one neighbour has less against the village than before and another has mor
 });
 
 export { foundNeighbours };
+
+When('{int} members are aggressive, bold and unhappy', function (this: GameWorld, n: number) {
+  this.edit((s) => {
+    const all = members(s).filter((p) => p.id !== s.leaderId);
+    for (const p of all) p.approval = 70;
+    for (const p of all.slice(0, n)) {
+      Object.assign(p.nature, { aggression: 95, boldness: 95 });
+      Object.assign(p.nurture, { aggression: 0, boldness: 0 });
+      p.approval = 5;
+      p.fear = 0;
+    }
+    for (const p of all.slice(n)) p.approval = 70;
+  });
+  assert.ok(conspirators(this.state).length >= n);
+});
+
+Then(/^the chance of a move against the leader this season is (under|over) (\d+)%$/, function (this: GameWorld, how: string, n: string) {
+  const c = plotChance(this.state) * 100;
+  assert.ok(how === 'under' ? c < Number(n) : c > Number(n), `${c}% with ${conspirators(this.state).length} plotters among ${members(this.state).length}`);
+});
