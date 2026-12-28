@@ -1,6 +1,7 @@
 import { EVENT_BY_ID, EVENTS } from '../content/events';
 import { GOVERNANCE } from '../content/governance';
-import { eff, expressed, fact, measured, members, type Ctx } from './util';
+import { contender } from './politics';
+import { eff, expressed, fact, measured, members, season, type Ctx } from './util';
 
 /** Raise an event. Events without choices, or ones the tribe is prepared for, resolve at once. */
 export function triggerEvent(ctx: Ctx, id: string, given?: Record<string, number>): void {
@@ -54,6 +55,19 @@ export function plotChance(s: Ctx['s']): number {
   const plotters = conspirators(s).length;
   const weight = s.era === 'village' ? Math.min(1, CROWD / Math.max(1, members(s).length)) : 1;
   return Math.min(0.35, 0.04 * plotters * weight * GOVERNANCE[s.governance].plotFactor * Math.max(0.2, 1 + eff(s, 'plots')));
+}
+
+/**
+ * Under a right of challenge, each spring whoever is strong enough steps forward. Returns true if someone did.
+ * Who it is follows from the people alone: no chance is involved.
+ */
+export function challenge(ctx: Ctx): boolean {
+  const { s } = ctx;
+  if (season(s) !== 'spring' || s.quarter < s.challengeRest) return false;
+  const who = contender(s);
+  if (!who) return false;
+  triggerEvent(ctx, 'ring', { who: who.id });
+  return true;
 }
 
 /** Each quarter: a plot if one is ripe, otherwise perhaps something from the wider world. */

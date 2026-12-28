@@ -2,7 +2,7 @@ import { NeighboursPanel } from './NeighboursPanel';
 import { CraftsCard } from './CraftsCard';
 import { useCallback, useState } from 'react';
 import { GOVERNANCE } from '../content/governance';
-import { PATIENCE, AGGRIEVED, GAP_WIDE, isAdult, standing, ERA_POPULATION, FEUD, TOWN_POPULATION, folk, inEra, quarrels, authorityCap, authorityIncome, authoritySources, avgApproval, avgFear, conspirators, has, person, policyFeeling, restless, situations, visibleCombinations, type GameState } from '../sim';
+import { PATIENCE, AGGRIEVED, GAP_WIDE, isAdult, standing, ERA_POPULATION, FEUD, TOWN_POPULATION, folk, inEra, quarrels, authorityCap, authorityIncome, rival, strength, authoritySources, avgApproval, avgFear, conspirators, has, person, policyFeeling, restless, situations, visibleCombinations, type GameState } from '../sim';
 import { HistoryChart, TraitChart } from './Charts';
 import { DemandCard } from './DemandCard';
 import { EndScreen } from './EndScreen';
@@ -120,6 +120,8 @@ export function Dashboard({ game }: { game: GameApi }) {
   const [selected, setSelected] = useState<number | null>(null);
   const gov = GOVERNANCE[state.governance!];
   const leader = person(state, state.leaderId);
+  // Under a right of challenge, who would step forward and how they compare.
+  const challenger = rival(state);
   const net = authorityIncome(state);
   const cap = authorityCap(state);
   const watch = [...specialWatch(state), ...watchList(state).map((text) => ({ text, tone: 'bad' as const }))];
@@ -164,7 +166,8 @@ export function Dashboard({ game }: { game: GameApi }) {
           <p>
             {seasonName(state)}, year {yearNumber(state)}. {gov.name}
             {leader ? `: ${leader.name}` : ''}
-            {state.governance === 'chief' && person(state, state.heirId) ? ` (heir: ${person(state, state.heirId)!.name})` : ''}.
+            {state.governance === 'chief' && person(state, state.heirId) ? ` (heir: ${person(state, state.heirId)!.name})` : ''}
+            {leader && challenger ? ` (strongest rival: ${challenger.name}, strength ${Math.round(strength(challenger))} against ${Math.round(strength(leader))})` : ''}.
           </p>
           <NewGame game={game} />
         </div>

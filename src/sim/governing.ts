@@ -1,4 +1,5 @@
 import { GOVERNANCE, VILLAGE_GOVERNANCE } from '../content/governance';
+import { POLICY_BY_ID } from '../content/policies';
 import { AGGRIEVED, clanById, clanMembers, clansBySize, wrong } from './clans';
 import { householdOf, isAdult, isFree, isSlave } from './util';
 import { spread } from './wealth';
@@ -135,6 +136,8 @@ export function chooseVillageGovernance(ctx: Ctx, form: GovernanceId): void {
     const wishes = s.clans.map((c) => [c.id, clanWish(s, c.id)] as const);
     s.heritage ??= s.governance;
     s.governance = form;
+    // What only the old form of government allowed goes with it.
+    s.policies = s.policies.filter((id) => !POLICY_BY_ID[id]?.requires?.governance || POLICY_BY_ID[id].requires!.governance!.includes(form));
     // Who leads.
     const first = wouldLead(s, form);
     s.leaderId = first?.id ?? null;

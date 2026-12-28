@@ -82,7 +82,7 @@ export function newGame(seed: number): GameState {
     pendingEvent: null,
     demand: null, demandRest: FIRST_DEMAND, refused: {},
     temperament, baseline: zeroTraits(),
-    lowApprovalStreak: 0, lastVoteQuarter: 0,
+    lowApprovalStreak: 0, challengeRest: 0, lastVoteQuarter: 0,
     lastFed: 1, lastProduction: 0, lastConsumption: 0,
     ending: null, history: [], facts: [],
   };

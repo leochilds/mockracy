@@ -4,7 +4,7 @@
 import { EVENT_BY_ID, defenceStrength, support } from '../src/content/events';
 import { GOVERNANCE } from '../src/content/governance';
 import { POLICIES, POLICY_BY_ID } from '../src/content/policies';
-import { stanceBlocker, avgApproval, clansAgainst, enactBlocker, repealBlocker, newGame, policyLinks, situations, step, welcome, type Action, type Fact, type GameState, type GovernanceId } from '../src/sim';
+import { stanceBlocker, avgApproval, clansAgainst, enactBlocker, repealBlocker, newGame, person, strength, policyLinks, situations, step, welcome, type Action, type Fact, type GameState, type GovernanceId } from '../src/sim';
 
 /** A small generator for the player's own whims, separate from the game's. */
 function whim(seed: number) {
@@ -48,7 +48,7 @@ export const STYLES: Record<TribeForm, Style> = {
   strongest: {
     affinity: { Subsistence: 2, Settlement: 1.5, 'Sharing and property': 1.5, Law: 3, 'Family and upbringing': 1.5, 'Belief and custom': 0.7, Outsiders: 1.5, Belonging: 2, Governance: 0.5, Crafts: 1 },
     never: ['restitution', 'communal_pot', 'assembly', 'welcome', 'trade', 'joiners_are_members'],
-    favourites: ['guards', 'chiefs_judgement', 'tribute', 'warrior_training', 'raiding', 'captive_slaves'],
+    favourites: ['guards', 'chiefs_judgement', 'tribute', 'warrior_training', 'raiding', 'captive_slaves', 'right_of_challenge'],
     events: { challenger: [0, 1], family_feud: [0, 1], strangers_ask: [2, 1], slave_revolt: [0], predator_stalks: [0], wolves_at_herd: [0], great_herd: [0], rival_raid: [0], drought: [0] },
   },
 };
@@ -147,6 +147,8 @@ export function playAs(seed: number, form: TribeForm, mind: number, maxQuarters:
       if (e.id === 'neighbour_help') order = form === 'strongest' ? [0] : [1, 0];
       // In a village the fight is not to the death but for the crowd, and the share standing with the leader is on the screen: the strong face a challenger only when most do.
       if (e.id === 'challenger' && form === 'strongest' && !GOVERNANCE[s.governance!].byStrength) order = support(s) >= 0.8 ? [0, 1] : [1, 0];
+      // Both strengths are on the screen: a leader well behind stands down unhurt, and otherwise meets the challenge.
+      if (e.id === 'ring') order = strength(person(s, e.data.who)!) - strength(person(s, s.leaderId)!) > 20 ? [1] : [0];
       if (e.id === 'clan_feud') order = form === 'elder' ? [1, 0, 2] : form === 'leader' ? [3, 1, 0, 2] : [0, 2];
       if (e.id === 'rival_raid') order = defenceStrength(s) >= e.data.strength * (form === 'strongest' ? 0.85 : 1.2) ? [0] : [2, 1, 0];
       act({ type: 'ResolveEvent', choice: order.find((i) => choices[i] && !choices[i].blocked?.(s)) ?? choices.findIndex((c) => !c.blocked?.(s)) });

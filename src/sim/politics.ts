@@ -14,9 +14,35 @@ export function pickLeader(s: GameState, form: GovernanceId, except: number | nu
   const best = (score: (p: Person) => number) => grown.reduce((a, b) => (score(b) > score(a) ? b : a));
   if (GOVERNANCE[form].era === 'village') return pickVillageLeader(s, form, except);
   if (form === 'elder') return best((p) => p.age);
-  const prime = (p: Person) => (years(p) >= 18 && years(p) <= 50 ? 0 : -40);
   if (form === 'leader') return best((p) => expressed(p, 'cooperation') + expressed(p, 'boldness') + expressed(p, 'curiosity') + prime(p));
-  return best((p) => expressed(p, 'aggression') + expressed(p, 'boldness') + p.health / 2 + prime(p) + (p.sex === 'm' ? 5 : 0));
+  return best(strength);
+}
+
+/** Someone outside their best years is no longer the one a tribe looks to, or fears. */
+const prime = (p: Person) => (years(p) >= 18 && years(p) <= 50 ? 0 : -40);
+
+/** How strong someone is, as the rule of the strongest counts it: nerve, violence and health, in their best years. */
+export const strength = (p: Person) => expressed(p, 'aggression') + expressed(p, 'boldness') + p.health / 2 + prime(p) + (p.sex === 'm' ? 5 : 0);
+
+/** Whether the tribe has agreed that the leader may be challenged in the open: only where the strongest rules. */
+export const rightOfChallenge = (s: GameState) => !!governanceOf(s)?.byStrength && eff(s, 'ring') > 0;
+
+/** How much stronger than the leader someone must be before they think it worth a challenge. */
+export const EDGE = 5;
+/** How long the tribe goes without a challenge once one has been settled, in quarters. */
+export const SETTLED = 8;
+
+/** Under a right of challenge, the strongest member other than the leader. */
+export function rival(s: GameState): Person | undefined {
+  if (!rightOfChallenge(s) || !person(s, s.leaderId)) return undefined;
+  return pickLeader(s, s.governance!, s.leaderId);
+}
+
+/** The rival, if they are strong enough to step forward: clearly stronger than the leader. */
+export function contender(s: GameState): Person | undefined {
+  const leader = person(s, s.leaderId);
+  const r = rival(s);
+  return leader && r && strength(r) >= strength(leader) + EDGE ? r : undefined;
 }
 
 export const governanceOf = (s: GameState) => (s.governance ? GOVERNANCE[s.governance] : null);
@@ -226,9 +252,38 @@ export function seizeByStrength(ctx: Ctx, rival: Person, how: string): void {
   });
 }
 
+/**
+ * Under a right of challenge the leader has lost in the open, or stood down. This is the rule of strength
+ * working as the tribe agreed it should: the old leader lives, and little is lost by the change.
+ */
+export function yieldByStrength(ctx: Ctx, winner: Person, fought: boolean): void {
+  const { s } = ctx;
+  measured(ctx, ['succession'], () => {
+    const old = person(s, s.leaderId);
+    if (old && fought) old.health = clamp(old.health - 30);
+    s.leaderId = winner.id;
+    s.authority = round1(s.authority * 0.8);
+    s.lowApprovalStreak = 0;
+    s.challengeRest = s.quarter + SETTLED;
+    for (const p of s.people) {
+      p.approval = Math.round(p.approval + (50 - p.approval) * 0.2);
+      p.fear = clamp(p.fear + 3);
+    }
+    winner.approval = 90;
+    winner.fear = 0;
+    const how = old ? (fought ? `${winner.name} beat ${old.name} before the tribe` : `${old.name} stood down before the tribe for ${winner.name}`) : `${winner.name} stepped forward`;
+    fact(ctx, { type: 'succession', who: [winner.id], ref: 'ring', tone: 'neutral', text: `${how}. ${winner.name} now rules by strength${old ? `, and ${old.name} lives` : ''}. A fifth of your stored authority went with the change.` });
+  });
+}
+
 /** The leader has been killed by someone who meant to. What that means depends on how the tribe is ruled. */
 export function leaderKilled(ctx: Ctx, killer: Person): void {
   const { s } = ctx;
+  // Where the tribe agreed that strength is shown in the open, a killing in the night is not strength. Nothing is left of the agreement.
+  if (rightOfChallenge(s)) {
+    s.ending = { kind: 'assassinated', quarter: s.quarter, text: `The tribe had agreed that strength is shown in the open. ${killer.name} killed the leader in the night and proved the agreement worthless, and the rule of the strongest ended with it. Your government is over.` };
+    return;
+  }
   if (governanceOf(s)?.byStrength) return seizeByStrength(ctx, killer, `was killed in the night by ${killer.name}`);
   s.ending = { kind: 'assassinated', quarter: s.quarter, text: `${killer.name} killed the leader in the night, and those who had been afraid stood aside. Your government is over.` };
 }

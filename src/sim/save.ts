@@ -47,6 +47,7 @@ export function adoptState(state: GameState): GameState {
   if (s.heirId === undefined) s.heirId = null;
   s.largesse ??= 0;
   s.askedByClan ??= false;
+  s.challengeRest ??= 0;
   s.neighbours ??= [];
   s.crafts ??= { tools: 0, pots: 0, healing: 0, trade: 0 };
   for (const c of s.clans) c.sore ??= 0;

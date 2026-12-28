@@ -67,6 +67,10 @@ people changes how it behaves through nature (inherited traits) and nurture (pol
   toolmaker, potter, healer and trader before other work is chosen, with no randomness: as many as the stores carry.
   `Person.craft` / `skill` are what someone has learned; `state.crafts` is what the specialists amount to per hundred
   people, measured when work is shared out, and `eff` adds what they give (`GIVEN` in `util.ts`).
+- **Challenge.** Under the strongest, `right_of_challenge` lets the strongest member, if stronger than the leader by `EDGE`
+  (`strength`), step forward each spring (the `ring` event, raised by `challenge` with no randomness; `state.challengeRest`).
+  A leader who loses or stands down lives (`yieldByStrength`: a fifth of stored authority, not half). The price: with it
+  in force a successful assassination ends the game (`leaderKilled`). Without it, whoever kills the leader rules.
 - **Ids are unique.** A policy, event or combination with an id already in use silently replaces the other; a unit test checks.
 - **Wealth.** In a village a grown person who is not a slave holds `wealth` (`src/sim/wealth.ts`): what their
   household neither ate nor gave away. `state.wealth` (`gap`, a Gini coefficient 0 to 100, and `mean`) is measured
