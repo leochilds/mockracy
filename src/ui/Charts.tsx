@@ -17,7 +17,7 @@ export function TraitChart({ state }: { state: GameState }) {
   return (
     <figure className="chart">
       <figcaption>
-        <h3>What the tribe is like</h3>
+        <h3>What the {state.era === 'village' ? 'village' : 'tribe'} is like</h3>
         <p>How people behave, against what they were born with. The gap between the two is what upbringing and policy have done.</p>
       </figcaption>
       <div className="chart-legend">

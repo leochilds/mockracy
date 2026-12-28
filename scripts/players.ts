@@ -89,7 +89,7 @@ export interface Played {
 }
 
 /** Play one game as this form's typical player. `mind` seeds the player's own choices. */
-export function playAs(seed: number, form: GovernanceId, mind: number, maxQuarters: number, style: Style = STYLES[form]): Played {
+export function playAs(seed: number, form: GovernanceId, mind: number, maxQuarters: number, on = false, style: Style = STYLES[form]): Played {
   const roll = whim(mind * 7919 + seed);
   let s = newGame(seed);
   const actions: Action[] = [];
@@ -102,7 +102,7 @@ export function playAs(seed: number, form: GovernanceId, mind: number, maxQuarte
   act({ type: 'ChooseGovernance', form });
   let target: string | null = null;
   const dropped = new Set<string>();
-  while (s.phase !== 'ended' && s.quarter < maxQuarters) {
+  while (s.phase !== 'ended' && s.quarter < maxQuarters && (on || s.era === 'tribe')) {
     if (s.phase === 'event') {
       const e = s.pendingEvent!;
       const choices = EVENT_BY_ID[e.id].choices!;

@@ -69,6 +69,16 @@ select, input { border: 1.5px solid var(--line); border-radius: 8px; padding: 5p
 .dot { border: 1.5px solid rgba(25, 25, 25, 0.35); border-radius: 50%; padding: 0; cursor: pointer; flex: none; }
 .dot-adult { width: 20px; height: 20px; }
 .dot-child { width: 11px; height: 11px; }
+/* A village: the same people, drawn smaller so that all of them still fit. */
+.field-many { gap: 6px; }
+.field-many .home { gap: 3px; padding: 4px 6px; }
+.field-many .dot-adult { width: 14px; height: 14px; }
+.field-many .dot-child { width: 8px; height: 8px; }
+.field-crowd { gap: 4px; }
+.field-crowd .home { gap: 2px; padding: 3px 5px; }
+.field-crowd .dot { border-width: 1px; }
+.field-crowd .dot-adult { width: 11px; height: 11px; }
+.field-crowd .dot-child { width: 6px; height: 6px; }
 .dot-slave { border-radius: 3px; border-color: var(--ink); border-width: 2px; }
 .dot-newcomer { border-style: dashed; border-color: var(--ink); border-width: 2px; }
 .swatch.swatch-slave { border-radius: 2px; background: #fff; border: 2px solid var(--ink); }

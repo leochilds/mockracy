@@ -7,7 +7,7 @@ export { enactBlocker, repealBlocker, enactBar, repealBar, policyCost, repealCos
 export { authorityIncome, authorityCap, authoritySources, type AuthoritySource, avgApproval, avgFear, approvalTarget, policyFeeling, fearTarget } from './politics';
 export { obeyChance, compliance, violenceChance, tabooHold, catchChance } from './behaviour';
 export { conspirators } from './events';
-export { ERA_POPULATION } from './endings';
+export { ERA_POPULATION, TOWN_POPULATION } from './endings';
 export { policyNurtureTargets } from './traits';
 export { situations, policyLinks, policyFeelings, societyLinks, combinationLinks, PEOPLE_LINKS, type Situation, type SocietyLink } from './society';
 export { readCombinations, visibleCombinations, refreshCombinations, partValue, HOLD, NEAR, type CombinationReading, type PartReading } from './combinations';

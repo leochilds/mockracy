@@ -61,7 +61,7 @@ export function TribeField({ state, lens, shade, highlight, selected, onSelect }
   const bands = shade?.bands ?? BANDS;
   return (
     <div>
-      <div className="field" aria-label={`The tribe, shaded by ${label}`}>
+      <div className={`field${state.people.length > 320 ? ' field-crowd' : state.people.length > 170 ? ' field-many' : ''}`} aria-label={`The ${state.era === 'village' ? 'village' : 'tribe'}, shaded by ${label}`}>
         {homes.map((home) => (
           <div className={`home${home.id === -1 ? ' home-orphans' : ''}`} key={home.id}>
             {home.members.map((p) => {

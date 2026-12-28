@@ -3,10 +3,12 @@ import { GOVERNANCE } from '../content/governance';
 import type { GameApi, SaveEntry } from './store';
 import { when } from './text';
 
-const ENDED: Record<string, string> = { era_complete: 'became a village' };
+const ENDED: Record<string, string> = { era_complete: 'became a town' };
 
 function describe(e: SaveEntry): string {
   const form = e.governance ? GOVERNANCE[e.governance].name : 'No government yet';
+  // Reaching 150 people used to end the game: such a game is a village now, and can be carried on.
+  if (e.ended === 'era_complete' && e.people < 400) return `${form}. ${e.people} people, became a village in ${when(e.quarter).toLowerCase()}. It can be carried on.`;
   const where = e.ended ? (ENDED[e.ended] ?? 'ended') + ` in ${when(e.quarter).toLowerCase()}` : when(e.quarter).toLowerCase();
   return `${form}. ${e.people} people, ${where}.`;
 }

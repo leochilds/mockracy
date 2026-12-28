@@ -2,7 +2,10 @@ import { avgApproval, avgFear } from './politics';
 import type { Ending } from './types';
 import { expressed, fact, has, members, type Ctx } from './util';
 
+/** A tribe this large has become a village. */
 export const ERA_POPULATION = 150;
+/** A village this large has become a town, which is where the game ends for now. */
+export const TOWN_POPULATION = 500;
 
 function end(ctx: Ctx, kind: Ending['kind'], text: string): void {
   ctx.s.ending = { kind, quarter: ctx.s.quarter, text };
@@ -17,6 +20,17 @@ export function holdVote(ctx: Ctx): number {
   s.lastVoteQuarter = s.quarter;
   fact(ctx, { type: 'vote', amount: Math.round(share * 100), tone: share >= 0.5 ? 'good' : 'bad', text: `The assembly voted on your government: ${Math.round(share * 100)}% in favour.` });
   return share;
+}
+
+/** The tribe has outgrown itself. Nothing ends: the same people and the same government go on as a village. */
+export function becomeVillage(ctx: Ctx): void {
+  const { s } = ctx;
+  const settled = has(s, 'permanent_settlement');
+  fact(ctx, {
+    type: 'era_begins', ref: 'village', tone: 'good',
+    text: `${settled ? 'The tribe has become a village' : 'The tribe has become a people on the move'}: too many for everyone to know everyone, or for custom alone to hold them together. A new era begins.`,
+  });
+  s.era = 'village';
 }
 
 /** Checked at the end of every quarter and after every event. */
@@ -43,9 +57,9 @@ export function checkEndings(ctx: Ctx, quarterEnded: boolean): void {
       if (holdVote(ctx) < 0.5) end(ctx, 'voted_out', 'The assembly voted against you. Your government stepped down.');
     }
 
-    if (!s.ending && s.people.length >= ERA_POPULATION) {
-      const settled = has(s, 'permanent_settlement');
-      end(ctx, 'era_complete', `${settled ? 'The tribe has become a village' : 'The tribe has become a people on the move'}: too many for everyone to know everyone, or for custom alone to hold them together. A new era begins.`);
+    if (!s.ending && s.era === 'tribe' && s.people.length >= ERA_POPULATION) becomeVillage(ctx);
+    else if (!s.ending && s.era === 'village' && s.people.length >= TOWN_POPULATION) {
+      end(ctx, 'era_complete', 'The village has become a town: more people than any one of them will ever know by name, held together by more than kinship. A new era begins.');
     }
   }
 

@@ -37,6 +37,15 @@ export function adoptState(state: GameState): GameState {
   // An older game is given the same breathing space as a new one.
   s.demandRest ??= s.quarter + FIRST_DEMAND;
   s.refused ??= {};
+  if (!s.era) {
+    // Reaching 150 people used to end the game. Such a game is a village now, and can be carried on.
+    const outgrew = s.ending?.kind === 'era_complete';
+    s.era = outgrew ? 'village' : 'tribe';
+    if (outgrew) {
+      s.ending = null;
+      s.phase = 'playing';
+    }
+  }
   for (const p of s.people) {
     p.status ??= 'free';
     p.boundSince ??= -1;

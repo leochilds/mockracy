@@ -135,26 +135,6 @@ Feature: How a government ends
     When 1 quarter passes
     Then the game has ended with "dissolved"
 
-  Scenario: The era is complete once the tribe has outgrown itself
-    Given a tribe with seed 42 ruled by the eldest
-    And the tribe is a settled village of 160 with full stores
-    When 1 quarter passes
-    Then the game has ended with "era_complete"
-
-  Scenario: A large tribe need not be settled or well fed to move on
-    Given a tribe with seed 42 ruled by the eldest
-    And the tribe has grown to 180 people
-    And the tribe has 0 food
-    When 1 quarter passes
-    Then the game has ended with "era_complete"
-    And "permanent_settlement" is not in force
-
-  Scenario: A small tribe stays in the first era however well it lives
-    Given a tribe with seed 42 ruled by the eldest
-    And the tribe is a settled village of 100 with full stores
-    When 6 quarters pass
-    Then the game has not ended with "era_complete"
-
   Scenario: Nothing can be done once the game has ended
     Given a tribe with seed 42 ruled by the eldest
     And only 6 people remain

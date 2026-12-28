@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { CATEGORIES, POLICIES, POLICY_BY_ID } from '../content/policies';
 import { GOVERNANCE } from '../content/governance';
-import { DECIDED, baseCost, compliance, consent, feelingAboutChange, members, preference, enactBlocker, policyCost, policyLinks, repealBlocker, repealCost, situations, type GameState, type PolicyDef, type Situation } from '../sim';
+import { folk, inEra, DECIDED, baseCost, compliance, consent, feelingAboutChange, members, preference, enactBlocker, policyCost, policyLinks, repealBlocker, repealCost, situations, type GameState, type PolicyDef, type Situation } from '../sim';
 import { nodeLabel } from './SocietyWeb';
 import type { GameApi } from './store';
 import { policyNotes } from './text';
 
 /** What the player is choosing between, for each set of policies where only one can be in force. */
 const GROUP_NAME: Record<string, string> = {
-  settlement: 'Where the tribe lives',
+  settlement: 'Where the people live',
   sharing: 'How food is shared',
   justice: 'How wrongs are settled',
   outsiders: 'How strangers are met',
@@ -61,9 +61,9 @@ function PolicyDetail({ state, def, game, sits, onTrace }: DetailProps) {
   const replacing = !active && def.group ? POLICIES.find((p) => p.group === def.group && state.policies.includes(p.id)) : undefined;
   return (
     <div className="policy-body">
-      <p>{def.description}</p>
+      <p>{inEra(state, def.description)}</p>
       <ul className="notes">
-        {policyNotes(def).map((n) => (
+        {policyNotes(def).map((n) => inEra(state, n)).map((n) => (
           <li key={n}>{n}</li>
         ))}
       </ul>
@@ -72,7 +72,7 @@ function PolicyDetail({ state, def, game, sits, onTrace }: DetailProps) {
           <li key={`${l.to}>${l.why}`}>
             <span className={`dir dir-${l.sign > 0 ? 'up' : 'down'}`}>{l.sign > 0 ? 'Raises' : 'Lowers'}</span>
             <span>
-              <strong>{nodeLabel(l.to, sits)}.</strong> {l.why}
+              <strong>{nodeLabel(l.to, sits)}.</strong> {inEra(state, l.why)}
             </span>
           </li>
         ))}
@@ -91,7 +91,7 @@ function PolicyDetail({ state, def, game, sits, onTrace }: DetailProps) {
         </button>
       )}
       {blocker && !fixed && <p className="blocker">{blocker}</p>}
-      {fixed && <p className="muted small">This is how the tribe lives unless you choose otherwise. Pick another option to change it.</p>}
+      {fixed && <p className="muted small">This is how things stand unless you choose otherwise. Pick another option to change it.</p>}
     </div>
   );
 }
@@ -117,7 +117,7 @@ export function PolicyPanel({ state, game, onTrace }: { state: GameState; game: 
     <section className="card policies" aria-label="Policies">
       <h2>Policies</h2>
       <p className="muted small">
-        A change costs less authority the more members of the tribe want it, and more the more are against. Newcomers and slaves are not asked. About {obey}% of adults currently follow the tribe's laws, whatever they think of them.
+        A change costs less authority the more members of the {folk(state)} want it, and more the more are against. Newcomers and slaves are not asked. About {obey}% of adults currently follow the {folk(state)}'s laws, whatever they think of them.
       </p>
       <div className="cats" role="tablist" aria-label="Policy categories">
         {CATEGORIES.map((c) => {
@@ -126,7 +126,7 @@ export function PolicyPanel({ state, game, onTrace }: { state: GameState; game: 
             <button key={c} type="button" role="tab" aria-selected={c === category} className={c === category ? 'on' : ''} onClick={() => setCategory(c)}>
               {c}
               {active > 0 && <span className="count">{active}</span>}
-              {state.demand && POLICY_BY_ID[state.demand.policy].category === c && <span className="asked-dot" aria-label="The tribe asks for something here" />}
+              {state.demand && POLICY_BY_ID[state.demand.policy].category === c && <span className="asked-dot" aria-label={`The ${folk(state)} asks for something here`} />}
             </button>
           );
         })}
@@ -152,7 +152,7 @@ export function PolicyPanel({ state, game, onTrace }: { state: GameState; game: 
                           aria-expanded={o.id === open}
                           onClick={() => setOpen(o.id === open ? null : o.id)}
                         >
-                          <span className="option-name">{o.name}{asked(o.id) && <span className="asked-tag">The tribe asks</span>}</span>
+                          <span className="option-name">{o.name}{asked(o.id) && <span className="asked-tag">The {folk(state)} asks</span>}</span>
                           <span className="option-state">{active ? 'In force' : `${policyCost(state, o)} authority${o.materialCost ? `, ${o.materialCost} materials` : ''}`}</span>
                         </button>
                       );
@@ -169,7 +169,7 @@ export function PolicyPanel({ state, game, onTrace }: { state: GameState; game: 
           return (
             <li key={key} className={`policy${active ? ' policy-on' : ''}`} data-policy={def.id}>
               <button type="button" className="policy-head" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : def.id)}>
-                <span className="policy-name">{def.name}{asked(def.id) && <span className="asked-tag">The tribe asks</span>}</span>
+                <span className="policy-name">{def.name}{asked(def.id) && <span className="asked-tag">The {folk(state)} asks</span>}</span>
                 <span className="policy-state">{active ? 'In force' : `${policyCost(state, def)} authority${def.materialCost ? `, ${def.materialCost} materials` : ''}`}</span>
               </button>
               {expanded && <PolicyDetail def={def} {...detail} />}

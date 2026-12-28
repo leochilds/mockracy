@@ -12,7 +12,8 @@ const forms = (arg('form', 'elder,leader,strongest').split(',') as GovernanceId[
 const strategies = arg('strategy', Object.keys(STRATEGIES).join(',')).split(',');
 const verbose = process.argv.includes('--verbose');
 
-export function play(seed: number, form: GovernanceId, strategy: string, maxQuarters: number): { state: GameState; actions: Action[] } {
+/** Plays the first era only, unless `on` is set: then it carries on through the village. */
+export function play(seed: number, form: GovernanceId, strategy: string, maxQuarters: number, on = false): { state: GameState; actions: Action[] } {
   let s = newGame(seed);
   const actions: Action[] = [];
   const act = (a: Action) => {
@@ -20,7 +21,7 @@ export function play(seed: number, form: GovernanceId, strategy: string, maxQuar
     s = step(s, a);
   };
   act({ type: 'ChooseGovernance', form });
-  while (s.phase !== 'ended' && s.quarter < maxQuarters) {
+  while (s.phase !== 'ended' && s.quarter < maxQuarters && (on || s.era === 'tribe')) {
     if (s.phase === 'event') {
       act({ type: 'ResolveEvent', choice: STRATEGIES[strategy].event?.(s) ?? 0 });
       continue;
@@ -45,7 +46,7 @@ if (isMain) {
       for (let seed = 1; seed <= seeds; seed++) {
         if (verbose) console.log(`seed ${seed} ${form} ${strategy}`);
         const { state } = play(seed, form, strategy, quarters);
-        const k = state.ending?.kind ?? 'ongoing';
+        const k = state.ending?.kind ?? (state.era === 'village' ? 'village' : 'ongoing');
         outcomes[k] = (outcomes[k] ?? 0) + 1;
         pops.push(state.people.length);
         lengths.push(state.quarter);
