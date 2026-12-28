@@ -1,6 +1,7 @@
 import { GOVERNANCE } from '../content/governance';
 import { COMBINATION_BY_ID } from '../content/combinations';
 import { POLICY_BY_ID } from '../content/policies';
+import { clanOf } from './clans';
 import { TRAITS, type GameState, type GovernanceId, type Person } from './types';
 import { avg, clamp, eff, expressed, fact, has, isSlave, measured, members, person, removePeople, round1, years, type Ctx } from './util';
 
@@ -26,6 +27,11 @@ export function policyFeeling(p: Person, policyId: string): number {
   return v;
 }
 
+/** What each point of a clan's grievance takes from its members' approval. */
+export const GRIEVANCE_WEIGHT = 0.25;
+/** What it is worth to a person that one of their own kin leads. */
+export const RULING_CLAN = 4;
+
 /** The approval a person is drifting toward. Opinion follows temperament, food and policy. */
 export function approvalTarget(s: GameState, p: Person, violenceRate: number): number {
   // A slave does not weigh the government's policies. They think of it what their own condition allows:
@@ -46,6 +52,12 @@ export function approvalTarget(s: GameState, p: Person, violenceRate: number): n
   if (p.outsider && has(s, 'welcome')) target += 5;
   // Strengths and dangers colour what people think: good years are credited, sieges and disorder blamed.
   target += eff(s, 'content');
+  // In a village a person also sees the government as their clan does.
+  const clan = clanOf(s, p);
+  if (clan) {
+    target -= clan.grievance * GRIEVANCE_WEIGHT;
+    if (person(s, s.leaderId)?.clan === clan.id) target += RULING_CLAN;
+  }
   return clamp(target);
 }
 

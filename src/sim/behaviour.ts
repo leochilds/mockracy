@@ -1,4 +1,5 @@
 import { enslave, keepsSlaves } from './bondage';
+import { clanBlow, feudHeat, pickVictim, wrong } from './clans';
 import { captives, die, related } from './demography';
 import type { GameState, Person } from './types';
 import { adults, avg, clamp, eff, expressed, fact, has, isSlave, removePeople, season, years, type Ctx } from './util';
@@ -46,22 +47,30 @@ function punish(ctx: Ctx, p: Person, offence: string, grave = false): boolean {
     }
   } else if (serious && eff(s, 'bondage')) {
     // Where anyone can be bound, the tribe keeps its offenders and their labour.
+    wrong(ctx, p.clan, 5, `${p.name} was made a slave`);
     enslave(ctx, [p], offence, `${p.name} was made a slave for ${offence}.`);
     return false;
   }
   if (has(s, 'exile') && serious) {
-    fact(ctx, { type: 'exiled', who: [p.id], ref: offence, tone: 'bad', text: `${p.name} was exiled for ${offence}.` });
-    removePeople(s, [p.id]);
+    castOut(ctx, p, offence);
     return true;
   }
   fact(ctx, { type: 'punished', who: [p.id], ref: offence, tone: 'neutral', text: `${p.name} was punished for ${offence}.` });
   return false;
 }
 
+/** The government sends someone away for good. Their clan remembers it. */
+export function castOut(ctx: Ctx, p: Person, offence: string): void {
+  fact(ctx, { type: 'exiled', who: [p.id], ref: offence, tone: 'bad', text: `${p.name} was exiled for ${offence}.` });
+  wrong(ctx, p.clan, 4, `${p.name} was exiled`);
+  removePeople(ctx.s, [p.id]);
+}
+
 /** The chance that a person attacks someone this quarter, before any taboo. */
 export function violenceChance(s: GameState, p: Person): number {
   const a = expressed(p, 'aggression') / 100;
-  return (0.003 + a * a * a * 0.09) * (1 + p.hunger / 60) * Math.max(0.2, 1 + eff(s, 'violence')) * Math.max(0.2, 1 - p.fear / 130);
+  // Someone whose clan has a quarrel is quicker to come to blows.
+  return (0.003 + a * a * a * 0.09) * (1 + p.hunger / 60) * Math.max(0.2, 1 + eff(s, 'violence')) * Math.max(0.2, 1 - p.fear / 130) * (1 + feudHeat(s, p));
 }
 
 /**
@@ -117,19 +126,21 @@ export function conflict(ctx: Ctx): number {
     if (!rng.chance(chance)) continue;
     const others = adults(s).filter((q) => q.id !== p.id);
     if (!others.length) break;
-    const victim = rng.pick(others);
+    const victim = s.clans.length ? pickVictim(ctx, p, others) : rng.pick(others);
     incidents++;
     let killed = false;
     if (rng.chance(0.08 + eff(s, 'lethality'))) {
       killed = true;
       fact(ctx, { type: 'violence', who: [p.id, victim.id], ref: 'killing', tone: 'bad', text: `${p.name} killed ${victim.name} in a fight.` });
       die(ctx, victim, 'violence', `${victim.name} died of their wounds, aged ${years(victim)}.`);
+      clanBlow(ctx, p, victim, true);
       if (victim.id === s.leaderId) continue;
       if (avenge(ctx, p, victim)) continue;
     } else {
       victim.health = clamp(victim.health - 25);
       victim.approval = clamp(victim.approval - 4);
       fact(ctx, { type: 'violence', who: [p.id, victim.id], ref: 'fight', tone: 'bad', text: `${p.name} attacked ${victim.name}.` });
+      clanBlow(ctx, p, victim, false);
     }
     if (taboo || has(s, 'restitution') || has(s, 'chiefs_judgement')) punish(ctx, p, killed ? 'a killing' : 'violence', killed);
   }

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { Given, Then, When } from '@cucumber/cucumber';
+import { EVENT_BY_ID } from '../../src/content/events';
 import { openSave, saveGame } from '../../src/sim';
 import { deepFreeze, type GameWorld } from '../support/world';
 
@@ -41,4 +42,12 @@ When('the saved game is opened', function (this: GameWorld) {
 
 When('the game is saved and opened again', function (this: GameWorld) {
   this.state = deepFreeze(openSave(saveGame({ seed: this.seed, earlier: 0, base: null, actions: this.actions, state: this.state })).state);
+});
+
+Given('the likelihood of {string} is noted', function (this: GameWorld, id: string) {
+  this.notes[`weight:${id}`] = EVENT_BY_ID[id].weight(this.state);
+});
+
+Then('the likelihood of {string} is as noted', function (this: GameWorld, id: string) {
+  assert.equal(EVENT_BY_ID[id].weight(this.state), this.notes[`weight:${id}`]);
 });

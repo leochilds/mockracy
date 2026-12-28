@@ -1,4 +1,5 @@
 import { conflict, coolEnmity } from './behaviour';
+import { tendClans } from './clans';
 import { refreshCombinations } from './combinations';
 import { earnFreedom, flight, trials } from './bondage';
 import { agePeople, births, deaths, migration, pairUp, updateHealth } from './demography';
@@ -26,6 +27,7 @@ export function runQuarter(ctx: Ctx): void {
   earnFreedom(ctx);
   trials(ctx);
   coolEnmity(s);
+  tendClans(ctx);
   driftNurture(s, { violenceRate });
   updateOpinion(ctx, violenceRate);
   measured(ctx, ['succession'], () => succession(ctx));

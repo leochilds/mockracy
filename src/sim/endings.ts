@@ -1,3 +1,4 @@
+import { foundClans } from './clans';
 import { avgApproval, avgFear } from './politics';
 import type { Ending } from './types';
 import { expressed, fact, has, members, type Ctx } from './util';
@@ -31,6 +32,7 @@ export function becomeVillage(ctx: Ctx): void {
     text: `${settled ? 'The tribe has become a village' : 'The tribe has become a people on the move'}: too many for everyone to know everyone, or for custom alone to hold them together. A new era begins.`,
   });
   s.era = 'village';
+  foundClans(ctx);
 }
 
 /** Checked at the end of every quarter and after every event. */

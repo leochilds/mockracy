@@ -42,6 +42,11 @@ people changes how it behaves through nature (inherited traits) and nurture (pol
   (`TOWN_POPULATION`) ends the game as a town. Nothing resets between eras. Rules and content are written
   about "the tribe": `fact` rewords them for the era, and the interface does the same with `inEra` / `folk`.
   Scripts stop when the tribe becomes a village unless told to go on (`npm run balance -- --town`).
+- **Clans.** In a village every member belongs to a clan (`src/sim/clans.ts`): `Person.clan`, `state.clans`,
+  and `state.feuds` for bad blood between pairs. Newcomers and slaves have none. A clan's `grievance` is what it
+  holds against the government (`wrong` / `soothe`) and lowers its members' approval; bad blood (`stir`) comes
+  from blows across clans, disputes and quarrels, and makes their people fight. Size, mood and marriage ties are
+  derived. Anything that harms or favours a group of people should say what it does to their clans.
 - **Content is data.** Policies, governance forms and events live in `src/content`.
 - Each turn is one quarter. Ages are stored in quarters.
 

@@ -3,6 +3,7 @@ import { POLICY_BY_ID } from '../content/policies';
 import { policyFeeling } from './politics';
 import type { GameState, Person, PolicyDef } from './types';
 import { release } from './bondage';
+import { clanMembers, wrong } from './clans';
 import { eff, expressed, fact, members, round1, slaves, type Ctx } from './util';
 
 export interface Consent {
@@ -141,11 +142,36 @@ export function repealBlocker(s: GameState, id: string): string | null {
   return null;
 }
 
+/** What it adds to a clan's grievance to make a change most of it is against. */
+export const CROSSED = 8;
+
+/** How one clan stands on a change: its grown members for and against. */
+export function clanConsent(s: GameState, clan: number, id: string, kind: 'enact' | 'repeal'): { for: number; against: number; members: number } {
+  const grown = clanMembers(s, clan);
+  let yes = 0;
+  let no = 0;
+  for (const p of grown) {
+    const f = feelingAboutChange(s, p, id, kind);
+    if (f > 0.5) yes++;
+    else if (f < -0.5) no++;
+  }
+  return { for: yes, against: no, members: grown.length };
+}
+
+/** The clans more than half of whose members are against a change. */
+export function clansAgainst(s: GameState, id: string, kind: 'enact' | 'repeal'): number[] {
+  return s.clans.filter((c) => {
+    const v = clanConsent(s, c.id, id, kind);
+    return v.members >= 3 && v.against > v.members / 2;
+  }).map((c) => c.id);
+}
+
 export function enact(ctx: Ctx, id: string): void {
   const { s } = ctx;
   const blocker = enactBlocker(s, id);
   if (blocker) return fact(ctx, { type: 'rejected', ref: id, text: blocker, tone: 'bad' });
   const def = POLICY_BY_ID[id];
+  const crossed = clansAgainst(s, id, 'enact');
   s.authority = round1(s.authority - policyCost(s, def));
   if (def.materialCost) s.materials = round1(s.materials - def.materialCost);
   if (def.group) {
@@ -159,6 +185,7 @@ export function enact(ctx: Ctx, id: string): void {
   if (id === 'no_slaves') release(ctx, slaves(s), 'abolished', 'The tribe decided that no one is owned. Every slave became a member.');
   if (id === 'assembly') s.lastVoteQuarter = s.quarter;
   fact(ctx, { type: 'policy_enacted', ref: id, text: `${def.name} is now the way of the tribe.`, tone: 'good' });
+  for (const c of crossed) wrong(ctx, c, CROSSED, `${def.name} was brought in against their wishes`);
 }
 
 export function repeal(ctx: Ctx, id: string): void {
@@ -166,6 +193,7 @@ export function repeal(ctx: Ctx, id: string): void {
   const blocker = repealBlocker(s, id);
   if (blocker) return fact(ctx, { type: 'rejected', ref: id, text: blocker, tone: 'bad' });
   const def = POLICY_BY_ID[id];
+  const crossed = clansAgainst(s, id, 'repeal');
   s.authority = round1(s.authority - repealCost(s, def));
   s.policies = s.policies.filter((p) => p !== id);
   // Leaving a group empty falls back to its default.
@@ -174,4 +202,5 @@ export function repeal(ctx: Ctx, id: string): void {
     if (fallback) s.policies.push(fallback.id);
   }
   fact(ctx, { type: 'policy_repealed', ref: id, text: `${def.name} was abandoned.` });
+  for (const c of crossed) wrong(ctx, c, CROSSED, `${def.name} was abandoned against their wishes`);
 }

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { CATEGORIES, POLICIES, POLICY_BY_ID } from '../content/policies';
 import { GOVERNANCE } from '../content/governance';
-import { folk, inEra, DECIDED, baseCost, compliance, consent, feelingAboutChange, members, preference, enactBlocker, policyCost, policyLinks, repealBlocker, repealCost, situations, type GameState, type PolicyDef, type Situation } from '../sim';
+import { CROSSED, clanById, clanConsent, clansAgainst, folk, inEra, DECIDED, baseCost, compliance, consent, feelingAboutChange, members, preference, enactBlocker, policyCost, policyLinks, repealBlocker, repealCost, situations, type GameState, type PolicyDef, type Situation } from '../sim';
 import { nodeLabel } from './SocietyWeb';
 import type { GameApi } from './store';
 import { policyNotes } from './text';
@@ -25,6 +25,7 @@ function ConsentBar({ state, def, kind }: { state: GameState; def: PolicyDef; ki
   // Members with no strong view of their own, who took a side from their appetite for change.
   const swayed = members(state).filter((p) => Math.abs(preference(state, p, def.id, kind)) < DECIDED && Math.abs(feelingAboutChange(state, p, def.id, kind)) > 0.5).length;
   const replaces = kind === 'enact' && !!def.group && state.policies.some((id) => POLICY_BY_ID[id].group === def.group && POLICY_BY_ID[id].approval);
+  const crossed = clansAgainst(state, def.id, kind);
   const effect = cost < usual ? `That makes it cheaper: ${cost} authority, not ${usual}.` : cost > usual ? `That makes it dearer: ${cost} authority, not ${usual}.` : `It costs the usual ${cost} authority.`;
   return (
     <div className="consent">
@@ -37,6 +38,12 @@ function ConsentBar({ state, def, kind }: { state: GameState; def: PolicyDef; ki
       <p className="small">
         <strong>{c.for}</strong> of {c.adults} adult members want this {kind === 'enact' ? 'change' : 'gone'} and <strong>{c.against}</strong> are against.{c.silenced > 0 && ` ${c.silenced} more are against but too afraid to say so.`} {effect}
       </p>
+      {crossed.length > 0 && (
+        <p className="small clan-warning">
+          <strong>Against it as a clan:</strong>{' '}
+          {crossed.map((id) => `${clanById(state, id)!.name} (${clanConsent(state, id, def.id, kind).against} of ${clanConsent(state, id, def.id, kind).members} members against)`).join(', ')}. Doing this adds {CROSSED} to {crossed.length === 1 ? 'its' : 'each one’s'} grievance against you.
+        </p>
+      )}
       <p className="small muted">
         Those who like or dislike what it would bring say so. The {c.adults - c.for - c.against - c.silenced} with no strong view are not counted either way{swayed > 0 ? `; ${swayed} more had none and came down on one side out of curiosity, custom or hunger` : ''}.{replaces && ' It is judged against what it would replace, not on its own.'}
       </p>

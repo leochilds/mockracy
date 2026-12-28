@@ -314,3 +314,26 @@ test('Given a game that ended at 150 people under the old rules, when I open it,
   await expect(page.getByRole('button', { name: /^End (spring|summer|autumn|winter)$/ })).toBeEnabled();
   await shot(page, '17-carried-on');
 });
+
+test('Given a village, when I look at its clans, then I see who they are and can pick one out among the people', async ({ page }) => {
+  const { readFileSync } = await import('node:fs');
+  await page.evaluate((t) => localStorage.setItem('mockracy.playthrough', t), readFileSync('tests/fixtures/village-large.json', 'utf8'));
+  await page.goto('/');
+  const clans = page.getByLabel('The clans', { exact: true });
+  await expect(clans.getByRole('heading', { name: 'The clans' })).toBeVisible();
+  const rows = clans.locator('tbody tr');
+  expect(await rows.count()).toBeGreaterThanOrEqual(4);
+  await expect(clans).toContainText('The leader’s clan');
+  // The people are gathered under their clans.
+  const first = await rows.first().getByRole('button').first().textContent();
+  await expect(page.getByRole('region', { name: first! })).toBeVisible();
+  // Picking a clan fades everyone else and says how it stands.
+  await rows.first().getByRole('button').first().click();
+  await expect(clans.locator('.clan-detail')).toContainText('What it holds against your government');
+  await expect(clans.locator('.clan-detail')).toContainText('How it stands with the other clans');
+  expect(await page.locator('.dot-faded').count()).toBeGreaterThan(100);
+  await shot(page, '18-clans');
+  // A person's card says whose kin they are.
+  await page.locator('.dot:not(.dot-faded)').first().click();
+  await expect(page.locator('.person')).toContainText(first!);
+});

@@ -1,4 +1,4 @@
-import { folk, obeyChance, person, violenceChance, years, type GameState } from '../sim';
+import { clanOf, folk, obeyChance, person, violenceChance, years, type GameState } from '../sim';
 import { ROLE_LABEL, when } from './text';
 import { TraitRadar } from './TraitRadar';
 
@@ -27,6 +27,7 @@ export function PersonCard({ state, id, onClose }: { state: GameState; id: numbe
             {years(p)} years old, {ROLE_LABEL[p.role].toLowerCase()}
             {p.id === state.leaderId ? `, leader of the ${folk(state)}` : ''}
             {p.outsider ? ', came from outside' : ''}
+            {state.clans.length ? (clanOf(state, p) ? `, of ${clanOf(state, p)!.name}${clanOf(state, p)!.headId === p.id ? ' and its head' : ''}` : ', of no clan') : ''}
             {p.status === 'slave' ? `. A slave of the ${folk(state)} since ${when(p.boundSince).toLowerCase()}: no say, and everything they gather is the ${folk(state)}\u2019s` : p.status === 'newcomer' ? `. A newcomer since ${when(p.boundSince).toLowerCase()}: not yet a member, so no say` : ''}
           </p>
         </div>
