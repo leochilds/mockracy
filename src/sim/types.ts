@@ -61,6 +61,23 @@ export interface Person {
 }
 
 /** A kin group that stands together in a village. Its size, mood and ties are read from its people. */
+export type Stance = 'friend' | 'wary' | 'enemy';
+
+/** A neighbouring village, known by name once the tribe is a village itself. */
+export interface Neighbour {
+  id: number;
+  name: string;
+  temper: 'peaceable' | 'proud' | 'warlike';
+  /** How many people it has. */
+  strength: number;
+  /** What it holds against the village, 0 to 100. */
+  enmity: number;
+  /** How the village has decided to treat it. */
+  stance: Stance;
+  /** The clans with kin there: one entry for each marriage. */
+  kin: number[];
+}
+
 export interface Clan {
   id: number;
   name: string;
@@ -131,6 +148,8 @@ export interface GameState {
   governance: GovernanceId | null;
   /** How the tribe was ruled before it became a village. */
   heritage: GovernanceId | null;
+  /** The villages around this one. A tribe knows only "the neighbours": `enmity`. In a village `enmity` is the most any of these holds. */
+  neighbours: Neighbour[];
   /** What the village's specialists amount to for every hundred people, measured when work is shared out. */
   crafts: { tools: number; pots: number; healing: number; trade: number };
   /** Whether the last thing asked of the government was asked by a clan: the village as a whole is heard next. */
@@ -190,6 +209,7 @@ export type Action =
   | { type: 'EnactPolicy'; id: string }
   | { type: 'RepealPolicy'; id: string }
   | { type: 'ResolveEvent'; choice: number }
+  | { type: 'SetStance'; neighbour: number; stance: Stance }
   | { type: 'EndQuarter' };
 
 /** A fact explains one thing that happened. Tests and the report both read these. */

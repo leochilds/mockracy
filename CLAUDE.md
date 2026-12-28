@@ -26,7 +26,11 @@ people changes how it behaves through nature (inherited traits) and nurture (pol
   wherever the tribe's opinion is asked (approval, fear, consent, votes, plots, who can lead); slaves are also
   left out of the tribe's fighting strength. Rules for all three are in `src/sim/bondage.ts`.
 - **Enemies.** `state.enmity` is how much the neighbours want to hurt the tribe. Raids read it; raiding,
-  paying raiders off, beating them and trading move it.
+  paying raiders off, beating them and trading move it. Never write it directly: use `provoke(s, amount, id?)`.
+- **Neighbours.** A village knows two or three villages by name (`state.neighbours`, `src/sim/neighbours.ts`), made
+  from the seed alone. Each has its own `enmity`, `temper`, `stance` (set with the `SetStance` action) and `kin`
+  (clans married into it); `state.enmity` is then the most any of them holds. `raider(s)` is who raids the village,
+  `raidTarget(s)` whom it raids. Say which neighbour an event concerns (`data.from`).
 - **Combinations.** A strength or danger (`src/content/combinations.ts`) exists only while all its parts hold.
   `state.combinations` lists those that do; it is refreshed at the end of every action, with a 5-point hold so
   they do not flicker. Their `effects` are summed by `eff` along with policies', and their `nurture` shapes

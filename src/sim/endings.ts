@@ -1,5 +1,6 @@
 import { GOVERNANCE } from '../content/governance';
 import { foundClans } from './clans';
+import { foundNeighbours } from './neighbours';
 import { avgApproval, avgFear } from './politics';
 import { POLICIES, POLICY_BY_ID } from '../content/policies';
 import type { Ending, GameState } from './types';
@@ -44,6 +45,7 @@ export function becomeVillage(ctx: Ctx): void {
   s.era = 'village';
   villageWays(s);
   foundClans(ctx);
+  foundNeighbours(s);
   // A village must decide again how it is governed. Nothing else happens until it has.
   s.heritage = s.governance;
   s.pendingEvent = null;

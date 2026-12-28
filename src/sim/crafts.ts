@@ -1,3 +1,4 @@
+import { dealing, friends } from './neighbours';
 import type { GameState, Person, Role, TraitName } from './types';
 import { ELDER_AGE, clamp, eff, expressed, fact, has, isAdult, isSlave, measured, person, round1, type Ctx } from './util';
 
@@ -28,7 +29,7 @@ const SUITS: Record<Craft, [TraitName, TraitName]> = {
 /** The crafts this village can keep now. Traders need someone to trade with. */
 export function craftsKept(s: GameState): Craft[] {
   if (s.era !== 'village' || !eff(s, 'specialists')) return [];
-  return CRAFTS.filter((c) => c !== 'trader' || (has(s, 'trade') && s.enmity < NO_TRADE));
+  return CRAFTS.filter((c) => c !== 'trader' || (has(s, 'trade') && (s.neighbours.length ? dealing(s).length > 0 : s.enmity < NO_TRADE)));
 }
 
 /** How many specialists the village can carry: a share of its workers, and no more than its stores will feed. */
@@ -81,7 +82,7 @@ export function measureCrafts(s: GameState): void {
 }
 
 /** What a trader brings home in a season, in materials. */
-export const traderTakings = (s: GameState, p: Person) => 1.5 * hand(p) * (1 + eff(s, 'market'));
+export const traderTakings = (s: GameState, p: Person) => 1.5 * hand(p) * (1 + eff(s, 'market')) * (1 + 0.25 * friends(s).length);
 
 /** A season at the work: skill grows, goods are made and traded, and children learn at a parent's side. */
 export function practise(ctx: Ctx): void {

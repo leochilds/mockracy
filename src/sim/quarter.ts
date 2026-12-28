@@ -9,6 +9,7 @@ import { demands } from './demands';
 import { checkEndings, villageWays } from './endings';
 import { tendWealth } from './wealth';
 import { giveLargesse, heirOf } from './governing';
+import { foundNeighbours } from './neighbours';
 import { drawEvent } from './events';
 import { summarise } from './setup';
 import { driftNurture } from './traits';
@@ -18,7 +19,10 @@ import { measured, person, type Ctx } from './util';
 export function runQuarter(ctx: Ctx): void {
   const { s } = ctx;
   // A village from before villages had ways of their own.
-  if (s.era === 'village') villageWays(s);
+  if (s.era === 'village') {
+    villageWays(s);
+    foundNeighbours(s);
+  }
   assignRoles(ctx);
   distribute(ctx, produce(ctx));
   const violenceRate = conflict(ctx);

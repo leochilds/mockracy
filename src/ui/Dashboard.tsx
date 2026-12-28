@@ -1,3 +1,4 @@
+import { NeighboursPanel } from './NeighboursPanel';
 import { CraftsCard } from './CraftsCard';
 import { useCallback, useState } from 'react';
 import { GOVERNANCE } from '../content/governance';
@@ -73,7 +74,7 @@ function watchList(s: GameState): string[] {
   if (s.governance === 'giver' && s.largesse < 0.5) out.push(`The leader\u2019s household has given ${Math.round(s.largesse * 100)}% of what was looked for of late. Authority and approval both fall with it, and someone richer may offer to take its place.`);
   const angry = restless(s);
   if (angry.length >= 3) out.push(`${angry.length} slaves are neither afraid nor reconciled enough to be relied on. They may rise together.`);
-  if (s.enmity >= 40) out.push(`The neighbours have reason to hate the ${folk(s)} (enmity ${Math.round(s.enmity)} of 100). Expect raiders more often, and more of them.`);
+  if (s.enmity >= 40) out.push(`${s.neighbours.length ? s.neighbours.filter((n) => n.enmity >= 40).map((n) => n.name).join(' and ') + (s.neighbours.filter((n) => n.enmity >= 40).length === 1 ? ' has' : ' have') : 'The neighbours have'} reason to hate the ${folk(s)} (enmity ${Math.round(s.enmity)} of 100). Expect raiders more often, and more of them.`);
   for (const q of quarrels(s).filter((x) => x.level >= FEUD)) out.push(`There is a feud between ${q.a.name} and ${q.b.name} (bad blood ${Math.round(q.level)} of 100). Their people seek each other out, and every killing deepens it.`);
   for (const c of s.clans.filter((x) => x.grievance >= AGGRIEVED)) out.push(`${c.name} hold a grievance against your government (${Math.round(c.grievance)} of 100)${c.wrongs[0] ? `: ${c.wrongs[0].text}` : ''}. Every member of the clan thinks less of you for it.${c.sore >= PATIENCE / 2 ? ` They have been aggrieved for ${c.sore} seasons; after ${PATIENCE} they will leave or back a challenger.` : ''}`);
   if (s.wealth.gap >= GAP_WIDE) out.push(`A few hold most of what has been put by (gap ${s.wealth.gap} of 100). The poor think less of you for it and have begun to steal from the rich.`);
@@ -271,6 +272,7 @@ export function Dashboard({ game }: { game: GameApi }) {
               </ul>
             </div>
           )}
+          <NeighboursPanel state={state} game={game} />
           <CraftsCard state={state} onSelect={setSelected} />
           <div className="card">
             <h2>{village ? 'Growing into a town' : 'Outgrowing the tribe'}</h2>

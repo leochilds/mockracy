@@ -106,7 +106,7 @@ export function situations(s: GameState): Situation[] {
     },
     {
       id: 'enemies', name: 'Enemies made', level: level(s.enmity), people: [],
-      text: `The neighbours' enmity is ${Math.round(s.enmity)} of 100. The higher it is, the more often raiders come and the more of them there are. It fades slowly if they are left alone, faster if the tribe trades with them, and drops when raiders are beaten off.`,
+      text: `${s.neighbours.length ? s.neighbours.map((n) => `${n.name} holds ${Math.round(n.enmity)} against you`).join(', ') + '. The most any of them holds' : "The neighbours' enmity"} is ${Math.round(s.enmity)} of 100. The higher it is, the more often raiders come and the more of them there are. It fades slowly if they are left alone, faster if the tribe trades with them, and drops when raiders are beaten off.`,
     },
     {
       id: 'bondage', name: 'Slaves restless', level: level(share(uneasy.length, grownSlaves.length)), people: uneasy.map((p) => p.id),

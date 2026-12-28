@@ -3,7 +3,7 @@
 // not optimal. Used to find the typical game, not the best one.
 import { EVENT_BY_ID, defenceStrength } from '../src/content/events';
 import { POLICIES, POLICY_BY_ID } from '../src/content/policies';
-import { avgApproval, clansAgainst, enactBlocker, repealBlocker, newGame, policyLinks, situations, step, welcome, type Action, type Fact, type GameState, type GovernanceId } from '../src/sim';
+import { stanceBlocker, avgApproval, clansAgainst, enactBlocker, repealBlocker, newGame, policyLinks, situations, step, welcome, type Action, type Fact, type GameState, type GovernanceId } from '../src/sim';
 
 /** A small generator for the player's own whims, separate from the game's. */
 function whim(seed: number) {
@@ -129,6 +129,11 @@ export function playAs(seed: number, form: TribeForm, mind: number, maxQuarters:
       if (e.id === 'clan_leaves') order = form === 'strongest' ? [1] : [0, 2, 1];
       // The share standing with the leader is on the screen: even the strong do not face a clan's challenger when most would not back them.
       if (e.id === 'clan_challenger') order = form === 'strongest' && avgApproval(s) >= 50 ? [0] : form === 'strongest' ? [2, 1, 0] : [1, 0];
+      // Neighbours: the forceful refuse tribute and decline nothing that binds a neighbour; the rest pay and take people in.
+      if (e.id === 'tribute_demand') order = form === 'strongest' ? [1] : defenceStrength(s) >= s.people.length * 0.3 && roll() < 0.4 ? [1] : [0];
+      if (e.id === 'marriage_alliance') order = roll() < 0.5 ? [0] : [1];
+      if (e.id === 'refugees') order = form === 'elder' ? [1, 0] : [0];
+      if (e.id === 'neighbour_help') order = form === 'strongest' ? [0] : [1, 0];
       if (e.id === 'clan_feud') order = form === 'elder' ? [1, 0, 2] : form === 'leader' ? [3, 1, 0, 2] : [0, 2];
       if (e.id === 'rival_raid') order = defenceStrength(s) >= e.data.strength * (form === 'strongest' ? 0.85 : 1.2) ? [0] : [2, 1, 0];
       act({ type: 'ResolveEvent', choice: order.find((i) => choices[i] && !choices[i].blocked?.(s)) ?? choices.findIndex((c) => !c.blocked?.(s)) });
@@ -156,6 +161,13 @@ export function playAs(seed: number, form: TribeForm, mind: number, maxQuarters:
       if (!target || enactBlocker(s, target) || roll() < 0.15) break;
       act({ type: 'EnactPolicy', id: target });
       target = null;
+    }
+    // Now and then a player looks at the neighbours: the peaceable make a friend of whoever will have them, the forceful name an enemy to raid.
+    if (s.neighbours.length && s.phase === 'playing' && s.authority >= 15 && roll() < 0.06) {
+      const calm = [...s.neighbours].sort((a, b) => a.enmity - b.enmity)[0];
+      const sore = [...s.neighbours].sort((a, b) => b.enmity - a.enmity)[0];
+      if (form !== 'strongest' && calm.stance === 'wary' && !stanceBlocker(s, calm.id, 'friend')) act({ type: 'SetStance', neighbour: calm.id, stance: 'friend' });
+      else if (form === 'strongest' && s.policies.includes('raiding') && sore.stance === 'wary' && !s.neighbours.some((n) => n.stance === 'enemy')) act({ type: 'SetStance', neighbour: sore.id, stance: 'enemy' });
     }
     act({ type: 'EndQuarter' });
   }
