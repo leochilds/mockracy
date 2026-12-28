@@ -1,4 +1,5 @@
 import { tiesShare, topClan } from './clans';
+import { idleShare } from './crafts';
 import { COMBINATIONS, COMBINATION_BY_ID } from '../content/combinations';
 import { POLICY_BY_ID } from '../content/policies';
 import { avgApproval, avgFear } from './politics';
@@ -27,6 +28,7 @@ export function partValue(s: GameState, node: string, sits: Situation[] = situat
   // Food in store: 50 is one season's food for everyone, 100 is two.
   else if (node === 'measure:stores') v = (s.food / Math.max(1, s.people.length)) * 50;
   else if (node === 'measure:ties') v = tiesShare(s);
+  else if (node === 'measure:idle') v = idleShare(s);
   else if (node === 'measure:topclan') v = topClan(s).people;
   else if (node === 'measure:topclan_wealth') v = topClan(s).wealth;
   return Math.round(clamp(v));
@@ -43,6 +45,7 @@ export function partLabel(node: string, sits: Situation[]): string {
   if (kind === 'policy') return POLICY_BY_ID[key]?.name ?? key;
   if (node === 'measure:slaves') return 'Grown slaves for every 100 members';
   if (node === 'measure:stores') return 'Food in store (50 feeds everyone for a season)';
+  if (node === 'measure:idle') return 'Workers who gather nothing, in every 100';
   if (node === 'measure:ties') return 'Marriages that join two clans, of every 100 within the clans';
   if (node === 'measure:topclan') return 'The largest clan\u2019s share of the clans\u2019 people';
   if (node === 'measure:topclan_wealth') return 'The largest clan\u2019s share of the clans\u2019 wealth';

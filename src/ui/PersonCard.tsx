@@ -25,6 +25,7 @@ export function PersonCard({ state, id, onClose }: { state: GameState; id: numbe
           <h3>{p.name}</h3>
           <p className="muted">
             {years(p)} years old, {ROLE_LABEL[p.role].toLowerCase()}
+            {p.craft && p.role === p.craft ? ` (skill ${p.skill} of 100)` : p.craft && p.skill > 0 ? `, raised to be a ${ROLE_LABEL[p.craft].toLowerCase()} (skill ${p.skill})` : ''}
             {p.id === state.leaderId ? `, leader of the ${folk(state)}` : ''}
             {p.outsider ? ', came from outside' : ''}
             {state.clans.length ? (clanOf(state, p) ? `, of ${clanOf(state, p)!.name}${clanOf(state, p)!.headId === p.id ? ' and its head' : ''}` : ', of no clan') : ''}

@@ -419,3 +419,18 @@ test('Given a tribe, when I look at the policies, then the ways of clans are not
   await expect(page.getByRole('tab', { name: /^Belonging/ })).toBeVisible();
   await expect(page.getByRole('tab', { name: /^Clans/ })).toHaveCount(0);
 });
+
+test('Given a village that keeps specialists, when I look, then I see who they are and what the village gets for them', async ({ page }) => {
+  const { readFileSync } = await import('node:fs');
+  await page.evaluate((t) => localStorage.setItem('mockracy.playthrough', t), readFileSync('tests/fixtures/village-crafts.json', 'utf8'));
+  await page.goto('/');
+  const crafts = page.getByLabel('Specialists', { exact: true });
+  await expect(crafts).toContainText('The stores would carry');
+  await expect(crafts).toContainText('toolmaker');
+  await expect(crafts).toContainText('skill');
+  await shot(page, '24-specialists');
+  await crafts.getByRole('button').first().click();
+  await expect(page.locator('.person')).toContainText(/Toolmaker|Potter|Healer|Trader/i);
+  await page.getByRole('tab', { name: /^Crafts/ }).click();
+  await expect(page.locator('[data-policy="full_time_crafters"]')).toContainText('In force');
+});

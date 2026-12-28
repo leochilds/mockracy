@@ -471,6 +471,41 @@ export const POLICIES: PolicyDef[] = [
     approval: { byRulingClan: 6 },
     effects: { authority: 1.5, privilege: 1 },
   },
+
+  // ---------------- Crafts (a village's matter) ----------------
+  {
+    id: 'full_time_crafters', name: 'Keep specialists', category: 'Crafts',
+    description: 'Some people stop gathering and do one thing well: toolmakers, potters, healers, and traders where the village trades. The village keeps as many as its stores can feed, up to about one worker in eight.',
+    cost: 10, requires: { era: 'village', policies: ['food_stores'] },
+    approval: { byTrait: { curiosity: 3, conformity: -2 } },
+    effects: { specialists: 1 }, nurture: { curiosity: 2 },
+  },
+  {
+    id: 'apprenticeship', name: 'Apprenticeship', category: 'Crafts',
+    description: 'A child is bound to a parent\u2019s craft from the age of ten and learns twice as much of it. Skill is kept across generations; children grow up more industrious and less curious.',
+    cost: 7, requires: { era: 'village', policies: ['full_time_crafters'] },
+    approval: { byTrait: { conformity: 3, curiosity: -2 } },
+    effects: { apprentice: 1 }, nurture: { industry: 4, curiosity: -2 },
+  },
+  {
+    id: 'market_day', name: 'Market day', category: 'Crafts',
+    description: 'A day each season when the neighbours come to trade. Traders bring back half as much again, every specialist earns more, and people enjoy it.',
+    cost: 8, requires: { era: 'village', policies: ['full_time_crafters', 'trade'] },
+    approval: { base: 2, byTrait: { curiosity: 2 }, byWealth: 1 },
+    effects: { market: 0.5, content: 1 },
+  },
+  {
+    id: 'crafts_open', name: 'Crafts open to anyone', category: 'Crafts', group: 'craft_access', initial: true,
+    description: 'A place at a craft goes to whoever was raised to it or is best suited, whatever their clan.',
+    cost: 0, requires: { era: 'village' },
+  },
+  {
+    id: 'crafts_in_clan', name: 'Crafts kept in the clan', category: 'Crafts', group: 'craft_access',
+    description: 'Only kin of those who practise a craft may take it up. Clans that hold a craft like it and grow rich by it; a craft can die out with a clan.',
+    cost: 6, requires: { era: 'village', policies: ['full_time_crafters'] },
+    approval: { byTrait: { conformity: 3, curiosity: -3 }, byWealth: 3 },
+    effects: { craftsInClan: 1 },
+  },
 ];
 
 export const POLICY_BY_ID: Record<string, PolicyDef> = Object.fromEntries(POLICIES.map((p) => [p.id, p]));
@@ -485,5 +520,6 @@ export const CATEGORIES = [
   'Outsiders',
   'Belonging',
   'Clans',
+  'Crafts',
   'Governance',
 ];

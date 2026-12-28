@@ -51,11 +51,25 @@ export const has = (s: GameState, id: string) => s.policies.includes(id);
 /** Whether a strength or danger holds right now. */
 export const holds = (s: GameState, id: string) => s.combinations.includes(id);
 
-/** Sum of a numeric effect across active policies and the strengths and dangers that hold. */
+/** What specialists add to the numbers the rules read, by effect key, from how many there are for every hundred people. */
+export const GIVEN: Record<string, (c: GameState['crafts']) => number> = {
+  forageYield: (c) => Math.min(0.25, c.tools * 0.08),
+  huntYield: (c) => Math.min(0.25, c.tools * 0.08),
+  cropYield: (c) => Math.min(0.25, c.tools * 0.08),
+  drill: (c) => Math.min(0.12, c.tools * 0.04),
+  craft: (c) => Math.min(0.3, c.tools * 0.1),
+  spoilage: (c) => -Math.min(0.15, c.pots * 0.05),
+  healing: (c) => Math.min(0.4, c.healing * 0.15),
+};
+
+/** Sum of a numeric effect across active policies, the strengths and dangers that hold, and the village's specialists. */
 export function eff(s: GameState, key: string): number {
   let total = 0;
   for (const id of s.policies) total += POLICY_BY_ID[id]?.effects?.[key] ?? 0;
   for (const id of s.combinations) total += COMBINATION_BY_ID[id]?.effects?.[key] ?? 0;
+  // What the village's specialists add.
+  const made = GIVEN[key];
+  if (made && s.crafts) total += made(s.crafts);
   return total;
 }
 

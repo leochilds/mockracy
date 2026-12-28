@@ -59,6 +59,11 @@ people changes how it behaves through nature (inherited traits) and nurture (pol
   `Clan.sore` counts seasons at `AGGRIEVED` or more; at `PATIENCE` the events `clan_leaves` / `clan_challenger`
   can fire (`fights` decides which). Use `resent` (stops at `RESENTMENT`) for grievance that comes from how things
   stand, `wrong` for something done to a clan. Policies of category "Clans" are village-only.
+- **Specialists.** In a village with `full_time_crafters`, `placeSpecialists` (`src/sim/crafts.ts`) fills places for
+  toolmaker, potter, healer and trader before other work is chosen, with no randomness: as many as the stores carry.
+  `Person.craft` / `skill` are what someone has learned; `state.crafts` is what the specialists amount to per hundred
+  people, measured when work is shared out, and `eff` adds what they give (`GIVEN` in `util.ts`).
+- **Ids are unique.** A policy, event or combination with an id already in use silently replaces the other; a unit test checks.
 - **Wealth.** In a village a grown person who is not a slave holds `wealth` (`src/sim/wealth.ts`): what their
   household neither ate nor gave away. `state.wealth` (`gap`, a Gini coefficient 0 to 100, and `mean`) is measured
   each season; `standing(s, p)` is where someone stands against the average, and is zero for everyone while the gap

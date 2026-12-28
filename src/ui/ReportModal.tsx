@@ -23,7 +23,7 @@ const GROUPS: { title: string; types: string[] }[] = [
   { title: 'Clans', types: ['clans_founded', 'clan_founded', 'feud_began', 'feud_ended', 'clan_aggrieved', 'clan_settled', 'clan_head', 'clan_joined', 'clan_gone', 'blood_price'] },
   { title: 'Power', types: ['era_begins', 'governance_chosen', 'ending', 'warning', 'succession', 'vote'] },
   { title: 'Food and work', types: ['food', 'shared', 'slave_labour', 'hunger', 'feast', 'trade', 'raid_out', 'injury'] },
-  { title: 'Wealth', types: ['largesse', 'levy', 'gifts', 'inherited'] },
+  { title: 'Wealth', types: ['traders', 'largesse', 'levy', 'gifts', 'inherited'] },
   { title: 'Law and order', types: ['violence', 'theft', 'defiance', 'punished', 'exiled'] },
   { title: 'Who belongs', types: ['captured', 'taken', 'enslaved', 'escaped', 'freed', 'admitted', 'trial_failed'] },
   { title: 'Families', types: ['birth', 'death', 'paired', 'joined', 'left'] },

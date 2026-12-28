@@ -3,6 +3,7 @@ import { ELDER_AGE, avg, clamp, eff, expressed, fact, has, measured, householdOf
 import { obeys } from './behaviour';
 import { reconcile } from './clans';
 import { KEPT, spread } from './wealth';
+import { isSpecialist, measureCrafts, placeSpecialists, practise } from './crafts';
 
 const FORAGE: Record<Season, number> = { spring: 1.0, summer: 1.35, autumn: 1.3, winter: 0.45 };
 const HUNT: Record<Season, number> = { spring: 1.0, summer: 1.0, autumn: 1.1, winter: 0.8 };
@@ -31,13 +32,18 @@ export function assignRoles(ctx: Ctx): void {
   const fixed = new Set<number>();
   const take = (role: Role, count: number, score: (p: Person) => number) => {
     // Nobody arms a slave: they do not guard, and they do not hunt.
-    const ranked = workers.filter((p) => !fixed.has(p.id) && !(role === 'guard' && isSlave(p))).sort((a, b) => score(b) + (b.role === role ? 30 : 0) - score(a) - (a.role === role ? 30 : 0) || a.id - b.id);
+    const ranked = workers.filter((p) => !fixed.has(p.id) && !isSpecialist(p) && !(role === 'guard' && isSlave(p))).sort((a, b) => score(b) + (b.role === role ? 30 : 0) - score(a) - (a.role === role ? 30 : 0) || a.id - b.id);
     for (const p of ranked.slice(0, count)) {
       p.role = role;
       fixed.add(p.id);
     }
   };
   take('guard', Math.round(eff(s, 'guardShare') * workers.length), (p) => expressed(p, 'aggression') + expressed(p, 'boldness'));
+  // In a village with food to spare, some do work that feeds nobody directly.
+  if (s.era === 'village') {
+    placeSpecialists(s, workers, fixed);
+    measureCrafts(s);
+  }
   if (has(s, 'herds')) take('herd', Math.min(Math.ceil(s.herd / 8) + 1, Math.ceil(workers.length / 4)), (p) => expressed(p, 'industry'));
 
   const options: { role: Role; weight: (p: Person) => number }[] = [
@@ -105,6 +111,8 @@ export function produce(ctx: Ctx): Harvest {
   s.materials = round1(s.materials + crafted);
   // In a village, what a maker makes beyond the common need is theirs.
   if (s.era === 'village') for (const p of by('craft')) if (!isSlave(p)) p.wealth = round1(p.wealth + 0.3 * effort(p));
+
+  practise(ctx);
 
   // Where people leave the work to others, members bring in less. Slaves are not given the choice.
   const slack = eff(s, 'slack');

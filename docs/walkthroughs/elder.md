@@ -4,7 +4,7 @@ This is the most ordinary of 100 simulated games under this form of governance, 
 
 - **Tribe number:** 14
 - **This game:** a village in 107 seasons (26 years), ending with 153 people.
-- **All 100 games:** 95 reached a village, typically in 114 seasons (half of them between 100 and 142). 5 had still not got there after 240 seasons.
+- **All 100 games:** 95 reached a village, typically in 114 seasons (half of them between 101 and 142). 5 had still not got there after 240 seasons.
 
 ## How to follow it
 
@@ -234,4 +234,4 @@ At the end of the year: 153 people (6 of them newcomers without a say), 143 food
 
 The tribe has become a village: too many for everyone to know everyone, or for custom alone to hold them together. A new era begins. The game goes on from here as a village.
 
-Ways of the tribe at the end: No one is owned, Storytelling nights, Fishing, Ancestor veneration, Taboo on violence, Restitution, Elders teach the young, Rites of passage, Food stores, Communal pot, Keep herds, Trade with neighbours, Foraging bands, Pair bonding customs, Guards, Build shelters, Plant crops, Organised hunts, Council of elders, Seasonal feasts, Seed saving, Permanent settlement, Palisade, Well and waste rules, Tribal assembly, Trial for newcomers, Welcome strangers, Land held in common, Children inherit equally, Descent through the mother, Marry as they choose.
+Ways of the tribe at the end: No one is owned, Storytelling nights, Fishing, Ancestor veneration, Taboo on violence, Restitution, Elders teach the young, Rites of passage, Food stores, Communal pot, Keep herds, Trade with neighbours, Foraging bands, Pair bonding customs, Guards, Build shelters, Plant crops, Organised hunts, Council of elders, Seasonal feasts, Seed saving, Permanent settlement, Palisade, Well and waste rules, Tribal assembly, Trial for newcomers, Welcome strangers, Land held in common, Children inherit equally, Descent through the mother, Marry as they choose, Crafts open to anyone.

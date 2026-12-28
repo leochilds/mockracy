@@ -1,3 +1,4 @@
+import { CraftsCard } from './CraftsCard';
 import { useCallback, useState } from 'react';
 import { GOVERNANCE } from '../content/governance';
 import { PATIENCE, AGGRIEVED, GAP_WIDE, isAdult, standing, ERA_POPULATION, FEUD, TOWN_POPULATION, folk, inEra, quarrels, authorityCap, authorityIncome, authoritySources, avgApproval, avgFear, conspirators, has, person, policyFeeling, restless, situations, visibleCombinations, type GameState } from '../sim';
@@ -270,6 +271,7 @@ export function Dashboard({ game }: { game: GameApi }) {
               </ul>
             </div>
           )}
+          <CraftsCard state={state} onSelect={setSelected} />
           <div className="card">
             <h2>{village ? 'Growing into a town' : 'Outgrowing the tribe'}</h2>
             <p className="small">
