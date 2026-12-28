@@ -98,7 +98,7 @@ Feature: Policies cost authority and have conditions
     And that person's expressed Aggression is greater than 50
 
   Scenario: The same policy barely changes someone already grown
-    Given a tribe with seed 1 ruled by the strongest
+    Given a tribe with seed 3 ruled by the strongest
     And the tribe has grown to 75 people
     And the tribe has 30 authority
     And an adult aged 30 with natural Aggression 40

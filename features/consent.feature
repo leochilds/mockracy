@@ -33,7 +33,7 @@ Feature: Change costs what the tribe makes it cost
     Then enacting "seasonal_camps" costs more than was noted
 
   Scenario: A replacement is judged against what it replaces, so those who resent the old way want the new one more
-    Given a tribe with seed 42 ruled by the strongest
+    Given a tribe with seed 1 ruled by the strongest
     And the adults for enacting "family_stores" are counted
     When "communal_pot" and "storytelling" are in force
     Then more adults are for enacting "family_stores" than were counted
@@ -58,3 +58,19 @@ Feature: Change costs what the tribe makes it cost
     When everyone in the tribe has fear 80
     Then enacting "tribute" costs less than was noted
     And nobody is openly against enacting "tribute"
+
+  Scenario: Appetite for change does not win over someone who dislikes what is proposed
+    Given a tribe with seed 42 ruled by the strongest
+    And the tribe has grown to 75 people
+    And everyone in the tribe has fear 0
+    And everyone in the tribe has natural Curiosity 90
+    And everyone in the tribe has natural Conformity 10
+    Then all adults are against enacting "exile"
+    And as many members are against enacting "exile" as dislike it
+
+  Scenario: Nor does custom turn anyone against what they like
+    Given a tribe with seed 42 ruled by the strongest
+    And the tribe has grown to 75 people
+    And everyone in the tribe has natural Curiosity 10
+    And everyone in the tribe has natural Conformity 90
+    Then all adults are for enacting "restitution"

@@ -77,6 +77,20 @@ export interface PendingEvent {
   data: Record<string, number>;
 }
 
+/**
+ * Something most members want, put to the government by someone with standing. It is kept by
+ * making the change, and ignored if the season it falls due arrives first.
+ */
+export interface Demand {
+  policy: string;
+  kind: 'enact' | 'repeal';
+  /** Who put it to the government, if they are still here. */
+  by: number | null;
+  /** The quarter it was raised, and the quarter it falls due. */
+  since: number;
+  due: number;
+}
+
 export interface GameState {
   version: 1;
   seed: number;
@@ -102,6 +116,12 @@ export interface GameState {
   /** Ids of the strengths and dangers that hold right now. Refreshed after every action. */
   combinations: string[];
   pendingEvent: PendingEvent | null;
+  /** What the tribe is asking the government for, if anything. */
+  demand: Demand | null;
+  /** No new demand is raised before this quarter. */
+  demandRest: number;
+  /** Changes the government let lapse, as `kind:policy`, with the quarter. They are not asked for again for a while. */
+  refused: Record<string, number>;
   /** Bias applied to the founders' natures: this tribe's inborn personality. */
   temperament: Traits;
   /** Average expressed traits at the start, for the "then and now" comparison. */
@@ -192,6 +212,14 @@ export interface GovernanceDef {
   discounts: Record<string, number>;
   baseFear: number;
   plotFactor: number;
+  /** When the tribe asks for something: who speaks, and what doing it or ignoring it changes. */
+  demand: {
+    /** On whose behalf the speaker asks, to finish "speaks for ...". */
+    who: string;
+    kept: { approval: number; authority: number };
+    /** `speaker` is the further change in what the one who asked thinks of the government. */
+    ignored: { approval: number; authority: number; fear: number; speaker: number };
+  };
 }
 
 /** One of the things a combination needs: a part of the picture of society at or past a threshold. */

@@ -170,7 +170,10 @@ const loadWalkthrough = async (page: import('@playwright/test').Page, form: stri
 };
 
 test('Given a tribe with strengths and dangers, when I look at the picture of society, then each is marked as a strength or a danger and explains itself', async ({ page }) => {
-  await loadWalkthrough(page, 'elder', 10);
+  // A saved game holds its state, so this tribe stays as it is when the rules change.
+  const { readFileSync } = await import('node:fs');
+  await page.evaluate((t) => localStorage.setItem('mockracy.playthrough', t), readFileSync('tests/fixtures/strengths-and-dangers.json', 'utf8'));
+  await page.goto('/');
   await expect(page.getByRole('button', { name: 'Open minds, Strength', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Warriors without a cause, Danger', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Makers, Strength within reach', exact: true })).toBeVisible();
@@ -258,4 +261,30 @@ test('Given a game saved under older rules, when I come back to it, then it is e
   await expect(page.getByText('The rules of the game have changed')).toHaveCount(0);
   await page.getByText('Replay and saved games').click();
   await expect(page.locator('.replay-body')).toContainText('were made under earlier rules');
+});
+
+test('Given a tribe that wants something, when it asks and I do it, then I am told what was at stake and that the tribe was heard', async ({ page }) => {
+  await page.getByRole('article').filter({ hasText: 'A natural leader' }).getByRole('button', { name: 'Govern this way' }).click();
+  const asks = page.getByLabel('The tribe asks', { exact: true });
+  for (let i = 0; i < 12 && !(await asks.isVisible()); i++) {
+    const choice = page.locator('.choice:not([disabled])').first();
+    if (await choice.isVisible()) await choice.click();
+    const carryOn = page.getByRole('button', { name: 'Carry on' });
+    if (await carryOn.isVisible()) await carryOn.click();
+    const end = page.locator('.end-turn');
+    if (await end.isEnabled()) await end.click();
+  }
+  const choice = page.locator('.choice:not([disabled])').first();
+  if (await choice.isVisible()) await choice.click();
+  await expect(page.getByRole('dialog')).toContainText('What the tribe asks');
+  await page.getByRole('button', { name: 'Carry on' }).click();
+  await expect(asks).toContainText('Storytelling nights');
+  await expect(asks).toContainText('If you do it');
+  await expect(asks).toContainText('4 seasons left');
+  await page.getByRole('tab', { name: /Belief and custom/ }).click();
+  await expect(page.locator('[data-policy="storytelling"]')).toContainText('The tribe asks');
+  await shot(page, '14-tribe-asks');
+  await asks.getByRole('button', { name: /^Enact for \d+ authority$/ }).click();
+  await expect(asks).toHaveCount(0);
+  await expect(page.locator('.report')).toContainText('People saw that they had been heard');
 });

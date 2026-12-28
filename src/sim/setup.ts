@@ -1,3 +1,4 @@
+import { FIRST_DEMAND } from './demands';
 import { makeName } from '../content/names';
 import { POLICIES } from '../content/policies';
 import { openRng, seedToState, type Rng } from './rng';
@@ -78,6 +79,7 @@ export function newGame(seed: number): GameState {
     policies: POLICIES.filter((p) => p.initial).map((p) => p.id),
     combinations: [],
     pendingEvent: null,
+    demand: null, demandRest: FIRST_DEMAND, refused: {},
     temperament, baseline: zeroTraits(),
     lowApprovalStreak: 0, lastVoteQuarter: 0,
     lastFed: 1, lastProduction: 0, lastConsumption: 0,

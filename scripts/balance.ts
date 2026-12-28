@@ -68,6 +68,13 @@ if (process.argv[1]?.endsWith('balance.ts')) {
       }
     }
     console.log(`  strengths and dangers (games seen in, share of those games held): ${Object.entries(special).sort((a, b) => b[1].games - a[1].games).map(([k, v]) => `${k} ${v.games}/${games} ${Math.round((v.share / v.games) * 100)}%`).join(', ') || 'none'}`);
+    const asked: Record<string, number> = {};
+    const tally: Record<string, number> = {};
+    for (const g of all) for (const { fact: f } of g.log) {
+      if (f.type.startsWith('demand_')) tally[f.type] = (tally[f.type] ?? 0) + 1 / games;
+      if (f.type === 'demand_raised') asked[f.ref!] = (asked[f.ref!] ?? 0) + 1;
+    }
+    console.log(`  the tribe asks, per game: ${Object.entries(tally).map(([k, v]) => `${k.slice(7)} ${v.toFixed(1)}`).join(', ') || 'never'}; most asked for: ${Object.entries(asked).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => `${k} ${v}`).join(', ')}`);
     console.log(`  per game: ${Object.entries(totals).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v.toFixed(1)}`).join(', ')}`);
   }
 }

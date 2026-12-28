@@ -3,7 +3,7 @@ export { step } from './step';
 export { newGame } from './setup';
 export { replay, finalState, exportPlaythrough, importPlaythrough } from './replay';
 export * from './util';
-export { enactBlocker, repealBlocker, policyCost, repealCost, baseCost, consent, feelingAboutChange, type Consent } from './policies';
+export { enactBlocker, repealBlocker, enactBar, repealBar, policyCost, repealCost, baseCost, consent, feelingAboutChange, preference, DECIDED, type Consent } from './policies';
 export { authorityIncome, authorityCap, authoritySources, type AuthoritySource, avgApproval, avgFear, approvalTarget, policyFeeling, fearTarget } from './politics';
 export { obeyChance, compliance, violenceChance, tabooHold, catchChance } from './behaviour';
 export { conspirators } from './events';
@@ -13,3 +13,4 @@ export { situations, policyLinks, policyFeelings, societyLinks, combinationLinks
 export { readCombinations, visibleCombinations, refreshCombinations, partValue, HOLD, NEAR, type CombinationReading, type PartReading } from './combinations';
 export { admit, bind, dependants, earnFreedom, enslave, flight, flightChance, keepsSlaves, release, restless, slaveStrength, trialChance, trials, PROBATION, SERVICE } from './bondage';
 export { saveGame, openSave, replayFrom, startOf, adoptState, type SavedGame, type OpenedGame } from './save';
+export { popularChanges, demandMet, demandText, demandStakes, POPULAR, TERM, FIRST_DEMAND, type PopularChange } from './demands';

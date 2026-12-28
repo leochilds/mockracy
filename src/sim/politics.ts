@@ -5,8 +5,8 @@ import { TRAITS, type GameState, type GovernanceId, type Person } from './types'
 import { avg, clamp, eff, expressed, fact, has, isSlave, measured, members, person, removePeople, round1, years, type Ctx } from './util';
 
 /** Who holds power under a given form of governance. */
-export function pickLeader(s: GameState, form: GovernanceId): Person | undefined {
-  const grown = members(s);
+export function pickLeader(s: GameState, form: GovernanceId, except: number | null = null): Person | undefined {
+  const grown = members(s).filter((p) => p.id !== except);
   if (!grown.length) return undefined;
   const best = (score: (p: Person) => number) => grown.reduce((a, b) => (score(b) > score(a) ? b : a));
   if (form === 'elder') return best((p) => p.age);

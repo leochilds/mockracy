@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { CATEGORIES, POLICIES } from '../content/policies';
+import { CATEGORIES, POLICIES, POLICY_BY_ID } from '../content/policies';
 import { GOVERNANCE } from '../content/governance';
-import { baseCost, compliance, consent, enactBlocker, policyCost, policyLinks, repealBlocker, repealCost, situations, type GameState, type PolicyDef, type Situation } from '../sim';
+import { DECIDED, baseCost, compliance, consent, feelingAboutChange, members, preference, enactBlocker, policyCost, policyLinks, repealBlocker, repealCost, situations, type GameState, type PolicyDef, type Situation } from '../sim';
 import { nodeLabel } from './SocietyWeb';
 import type { GameApi } from './store';
 import { policyNotes } from './text';
@@ -22,6 +22,9 @@ function ConsentBar({ state, def, kind }: { state: GameState; def: PolicyDef; ki
   const usual = kind === 'enact' ? baseCost(state, def) : Math.max(1, Math.round(baseCost(state, def) / 3));
   const cost = kind === 'enact' ? policyCost(state, def) : repealCost(state, def);
   const pct = (v: number) => (c.adults ? (v / c.adults) * 100 : 0);
+  // Members with no strong view of their own, who took a side from their appetite for change.
+  const swayed = members(state).filter((p) => Math.abs(preference(state, p, def.id, kind)) < DECIDED && Math.abs(feelingAboutChange(state, p, def.id, kind)) > 0.5).length;
+  const replaces = kind === 'enact' && !!def.group && state.policies.some((id) => POLICY_BY_ID[id].group === def.group && POLICY_BY_ID[id].approval);
   const effect = cost < usual ? `That makes it cheaper: ${cost} authority, not ${usual}.` : cost > usual ? `That makes it dearer: ${cost} authority, not ${usual}.` : `It costs the usual ${cost} authority.`;
   return (
     <div className="consent">
@@ -33,6 +36,9 @@ function ConsentBar({ state, def, kind }: { state: GameState; def: PolicyDef; ki
       </div>
       <p className="small">
         <strong>{c.for}</strong> of {c.adults} adult members want this {kind === 'enact' ? 'change' : 'gone'} and <strong>{c.against}</strong> are against.{c.silenced > 0 && ` ${c.silenced} more are against but too afraid to say so.`} {effect}
+      </p>
+      <p className="small muted">
+        Those who like or dislike what it would bring say so. The {c.adults - c.for - c.against - c.silenced} with no strong view are not counted either way{swayed > 0 ? `; ${swayed} more had none and came down on one side out of curiosity, custom or hunger` : ''}.{replaces && ' It is judged against what it would replace, not on its own.'}
       </p>
     </div>
   );
@@ -97,6 +103,7 @@ export function PolicyPanel({ state, game, onTrace }: { state: GameState; game: 
   const obey = Math.round(compliance(state) * 100);
   const discounts = state.governance ? GOVERNANCE[state.governance].discounts : {};
   const detail = { state, game, sits, onTrace };
+  const asked = (id: string) => state.demand?.policy === id;
 
   // Policies that exclude each other are one choice with several options.
   const rows: { key: string; options: PolicyDef[] }[] = [];
@@ -119,6 +126,7 @@ export function PolicyPanel({ state, game, onTrace }: { state: GameState; game: 
             <button key={c} type="button" role="tab" aria-selected={c === category} className={c === category ? 'on' : ''} onClick={() => setCategory(c)}>
               {c}
               {active > 0 && <span className="count">{active}</span>}
+              {state.demand && POLICY_BY_ID[state.demand.policy].category === c && <span className="asked-dot" aria-label="The tribe asks for something here" />}
             </button>
           );
         })}
@@ -144,7 +152,7 @@ export function PolicyPanel({ state, game, onTrace }: { state: GameState; game: 
                           aria-expanded={o.id === open}
                           onClick={() => setOpen(o.id === open ? null : o.id)}
                         >
-                          <span className="option-name">{o.name}</span>
+                          <span className="option-name">{o.name}{asked(o.id) && <span className="asked-tag">The tribe asks</span>}</span>
                           <span className="option-state">{active ? 'In force' : `${policyCost(state, o)} authority${o.materialCost ? `, ${o.materialCost} materials` : ''}`}</span>
                         </button>
                       );
@@ -161,7 +169,7 @@ export function PolicyPanel({ state, game, onTrace }: { state: GameState; game: 
           return (
             <li key={key} className={`policy${active ? ' policy-on' : ''}`} data-policy={def.id}>
               <button type="button" className="policy-head" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : def.id)}>
-                <span className="policy-name">{def.name}</span>
+                <span className="policy-name">{def.name}{asked(def.id) && <span className="asked-tag">The tribe asks</span>}</span>
                 <span className="policy-state">{active ? 'In force' : `${policyCost(state, def)} authority${def.materialCost ? `, ${def.materialCost} materials` : ''}`}</span>
               </button>
               {expanded && <PolicyDetail def={def} {...detail} />}
