@@ -1,6 +1,7 @@
 import { FIRST_DEMAND } from './demands';
 import { unasked } from './endings';
 import { foundClans } from './clans';
+import { foundNeighbours } from './neighbours';
 import { newGame } from './setup';
 import { step } from './step';
 import type { Action, GameState } from './types';
@@ -46,6 +47,7 @@ export function adoptState(state: GameState): GameState {
   if (s.heirId === undefined) s.heirId = null;
   s.largesse ??= 0;
   s.askedByClan ??= false;
+  s.neighbours ??= [];
   s.crafts ??= { tools: 0, pots: 0, healing: 0, trade: 0 };
   for (const c of s.clans) c.sore ??= 0;
   s.wealth ??= { gap: 0, mean: 0 };
@@ -66,6 +68,7 @@ export function adoptState(state: GameState): GameState {
     if (p.craft === undefined) p.craft = null;
     p.skill ??= 0;
   }
+  if (s.era === 'village') foundNeighbours(s);
   // A village from before villages chose their own government is asked now, with its clans formed so
   // that they can be asked too. Founding clans uses no chance, and what it would report is not news.
   if (unasked(s) && s.phase === 'playing') {

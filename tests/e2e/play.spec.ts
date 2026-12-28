@@ -434,3 +434,29 @@ test('Given a village that keeps specialists, when I look, then I see who they a
   await page.getByRole('tab', { name: /^Crafts/ }).click();
   await expect(page.locator('[data-policy="full_time_crafters"]')).toContainText('In force');
 });
+
+test('Given a village, when I look at its neighbours and name one a friend, then each is shown by name and the change takes hold', async ({ page }) => {
+  const { readFileSync } = await import('node:fs');
+  await page.evaluate((t) => localStorage.setItem('mockracy.playthrough', t), readFileSync('tests/fixtures/village-new.json', 'utf8'));
+  await page.goto('/');
+  const panel = page.getByLabel('The neighbours', { exact: true });
+  await expect(panel.getByRole('heading', { name: 'The neighbours' })).toBeVisible();
+  const rows = panel.locator('.neighbour');
+  expect(await rows.count()).toBeGreaterThanOrEqual(2);
+  await expect(rows.first()).toContainText('against you, settling towards');
+  await expect(rows.first()).toContainText(/people to your \d+/);
+  await shot(page, '25-neighbours');
+  // Whichever neighbour can be befriended is, and the panel says so afterwards.
+  const friend = panel.getByRole('button', { name: 'Friend' }).and(page.locator(':enabled:not(.on)')).first();
+  if (await friend.count()) {
+    await friend.click();
+    await expect(panel.locator('button.on', { hasText: 'Friend' })).toHaveCount(1);
+    await expect(page.locator('.report')).toContainText('as friends');
+  }
+});
+
+test('Given a tribe, when I look for the neighbours, then there is no panel for them', async ({ page }) => {
+  await page.getByRole('article').filter({ hasText: 'A natural leader' }).getByRole('button', { name: 'Govern this way' }).click();
+  await expect(page.getByRole('heading', { name: 'The tribe', exact: true })).toBeVisible();
+  await expect(page.getByLabel('The neighbours', { exact: true })).toHaveCount(0);
+});

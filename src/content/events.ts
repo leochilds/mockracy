@@ -1,6 +1,7 @@
 import { dependants, keepsSlaves, release, restless, slaveStrength } from '../sim/bondage';
-import { FEUD, badBlood, clanBlow, clanById, clanMembers, clanPeople, fights, quarrels, soothe, soreClan, stir, wrong } from '../sim/clans';
-import { arrivals, captives, die, wed } from '../sim/demography';
+import { FEUD, badBlood, clanBlow, clanById, clanMembers, clanPeople, clansBySize, fights, quarrels, soothe, soreClan, stir, wrong } from '../sim/clans';
+import { addNewcomer, arrivals, captives, die, wed } from '../sim/demography';
+import { neighbour, provoke, raider } from '../sim/neighbours';
 import { richerRival } from '../sim/governing';
 import { governanceOf, leaderKilled, seizeByStrength } from '../sim/politics';
 import type { GameState, Person } from '../sim/types';
@@ -33,6 +34,30 @@ export interface EventDef {
 // ---- helpers ----
 /** What it takes from the common store to feed everyone well once. */
 const feastCost = (s: GameState) => Math.ceil(s.people.length * 0.3);
+/** A neighbour on good enough terms to offer a marriage: the one with least against the village. */
+const suitor = (s: GameState) => s.neighbours.filter((n) => n.stance !== 'enemy' && n.enmity < 35).sort((a, b) => a.enmity - b.enmity || a.id - b.id)[0];
+/** A neighbour strong and sore enough to demand tribute. */
+const bully = (s: GameState) => s.neighbours.filter((n) => n.temper !== 'peaceable' && n.stance !== 'friend' && n.enmity >= 30 && n.strength > s.people.length * 1.2).sort((a, b) => b.enmity - a.enmity || a.id - b.id)[0];
+/** Someone from a neighbouring village marries into a clan. */
+function marry(ctx: Ctx, from: number, clan: number): void {
+  const { s, rng } = ctx;
+  const n = neighbour(s, from);
+  const c = clanById(s, clan);
+  const mate = clanMembers(s, clan).filter((p) => p.partnerId == null && years(p) >= 16 && years(p) < 40).sort((a, b) => a.age - b.age || a.id - b.id)[0];
+  const p = addNewcomer(ctx, rng.int(17, 24), mate ? (mate.sex === 'f' ? 'm' : 'f') : rng.chance(0.5) ? 'f' : 'm');
+  // Someone who comes by a marriage between villages comes as kin, not as a stranger on trial.
+  p.status = 'free';
+  p.boundSince = -1;
+  p.clan = c ? clan : null;
+  if (mate) {
+    p.partnerId = mate.id;
+    mate.partnerId = p.id;
+  }
+  if (n && c) n.kin.push(clan);
+  provoke(s, -15, from);
+  soothe(ctx, clan, 3);
+  result(ctx, 'marriage_alliance', `${p.name} came from ${n?.name ?? 'the neighbours'}${mate ? ` to marry ${mate.name}` : ''} and is now of ${c?.name ?? 'the village'}. ${c?.name ?? 'The clan'} have kin at ${n?.name ?? 'that village'} from now on.`, 'good', [p.id]);
+}
 /** The gift of food that makes amends to a clan about to leave. */
 const amendsFood = (s: GameState) => Math.ceil((soreClan(s) ? clanPeople(s, soreClan(s)!.id).length : 0) * 0.5);
 /** The choices of an ordinary challenge, which a clan's challenger also offers. */
@@ -72,7 +97,7 @@ const loseHerd = (s: GameState, share: number) => {
 export const raidWeight = (s: GameState) =>
   s.quarter < 6 ? 0 : 1.1 + s.enmity / 18 + (s.food > s.people.length ? 0.5 : 0) + (defenceStrength(s) < raidStrength(s) ? 0.9 : 0) + eff(s, 'raidDraw');
 /** How strong a raid is before luck: it grows with the tribe, and with how much the neighbours hate it. */
-export const raidStrength = (s: GameState) => s.people.length * 0.22 * (0.8 + s.enmity / 120);
+export const raidStrength = (s: GameState) => s.people.length * 0.22 * (0.8 + (raider(s)?.enmity ?? s.enmity) / 120);
 
 /** How much fight the tribe can put up. Its people's real traits decide this. */
 export function defenceStrength(s: GameState): number {
@@ -369,10 +394,10 @@ export const EVENTS: EventDef[] = [
     text: (s, d) => {
       const own = defenceStrength(s);
       const odds = own >= d.strength * 1.2 ? 'The tribe should be able to see them off.' : own >= d.strength * 0.8 ? 'It could go either way.' : own >= d.strength * 0.5 ? 'The tribe is outmatched: a fight would probably be lost.' : 'The tribe is badly outmatched: a fight could be the end of it.';
-      return `A band of about ${d.strength * 2} raiders has come for the tribe's food. The tribe's own strength is ${Math.round(own)} against their ${d.strength}. ${odds}`;
+      return `A band of about ${d.strength * 2} raiders${neighbour(s, d.from) ? ` from ${neighbour(s, d.from)!.name}` : ''} has come for the tribe's food. The tribe's own strength is ${Math.round(own)} against their ${d.strength}. ${odds}`;
     },
     weight: raidWeight,
-    setup: (ctx) => ({ strength: Math.max(3, Math.round(raidStrength(ctx.s) * (0.7 + ctx.rng.next() * 0.8))) }),
+    setup: (ctx) => ({ strength: Math.max(3, Math.round(raidStrength(ctx.s) * (0.7 + ctx.rng.next() * 0.8))), from: raider(ctx.s)?.id ?? 0 }),
     choices: [
       {
         label: 'Stand and fight', detail: 'The outcome depends on how many fighters the tribe has, and what they are made of.',
@@ -384,7 +409,7 @@ export const EVENTS: EventDef[] = [
             for (const p of fighters.slice(0, 2)) hurt(ctx, p, 25);
             mood(s, 5);
             // Beaten raiders think twice about coming back.
-            s.enmity = clamp(s.enmity - 12);
+            provoke(s, -12, d.from);
             if (keepsSlaves(s)) {
               const group = captives(ctx, rng.int(1, 2));
               fact(ctx, { type: 'captured', ref: 'rival_raid', who: group.map((q) => q.id), amount: group.length, tone: 'neutral', text: `${group.length} of the raiders ${group.length === 1 ? 'was' : 'were'} taken alive and kept as ${group.length === 1 ? 'a slave' : 'slaves'}.` });
@@ -408,16 +433,16 @@ export const EVENTS: EventDef[] = [
             fact(ctx, { type: 'taken', ref: 'rival_raid', who: taken.map((p) => p.id), amount: taken.length, tone: 'bad', text: `The raiders carried off ${taken.map((p) => p.name).join(' and ')}.` });
             removePeople(s, taken.map((p) => p.id));
           }
-          s.enmity = clamp(s.enmity + 3);
+          provoke(s, 3, d.from);
           result(ctx, 'rival_raid', `The tribe was beaten. ${dead.length} died${taken.length ? `, ${taken.length} ${taken.length === 1 ? 'was' : 'were'} carried off` : ''} and the raiders took ${lost} food.`, 'bad', dead.map((p) => p.id));
         },
       },
       {
         label: 'Give them what they want', detail: 'Lose 40% of the food. Nobody dies. Nobody is proud, and the raiders learn that it works.',
-        apply(ctx) {
+        apply(ctx, d) {
           const lost = loseFood(ctx.s, 0.4);
           mood(ctx.s, -4);
-          ctx.s.enmity = clamp(ctx.s.enmity + 6);
+          provoke(ctx.s, 6, d.from);
           result(ctx, 'rival_raid', `The raiders left with ${lost} food. They will be back.`, 'neutral');
         },
       },
@@ -428,6 +453,99 @@ export const EVENTS: EventDef[] = [
           ctx.s.materials = round1(ctx.s.materials * 0.5);
           loseFood(ctx.s, 0.15);
           result(ctx, 'rival_raid', 'The tribe was gone before the raiders arrived.', 'neutral');
+        },
+      },
+    ],
+  },
+  // ---------------- Neighbours by name (a village's) ----------------
+  {
+    id: 'marriage_alliance', title: 'A marriage is offered', kind: 'people',
+    text: (s, d) => `${neighbour(s, d.from)?.name ?? 'A neighbour'} offers one of its young people in marriage, to bind the two villages. Whichever clan takes them in will have kin there from then on: it will not want that village raided, and that village will think better of yours.`,
+    weight: (s) => (suitor(s) && s.clans.length >= 2 ? 1.2 : 0),
+    setup: (ctx) => ({ from: suitor(ctx.s)!.id, big: clansBySize(ctx.s)[0].id, small: clansBySize(ctx.s)[ctx.s.clans.length - 1].id }),
+    choices: [
+      { label: 'Accept, into the largest clan', detail: 'The strongest clan gains kin abroad. The neighbour has 15 less against you.', apply: (ctx, d) => marry(ctx, d.from, d.big) },
+      { label: 'Accept, into the smallest clan', detail: 'The weakest clan gains kin abroad, and a little standing. The neighbour has 15 less against you.', apply: (ctx, d) => marry(ctx, d.from, d.small) },
+      {
+        label: 'Decline', detail: 'They are slighted, a little.',
+        apply(ctx, d) {
+          provoke(ctx.s, 5, d.from);
+          result(ctx, 'marriage_alliance', `The offer from ${neighbour(ctx.s, d.from)?.name ?? 'the neighbours'} was declined. They took it as a slight.`, 'neutral');
+        },
+      },
+    ],
+  },
+  {
+    id: 'tribute_demand', title: 'A neighbour demands tribute', kind: 'people',
+    text: (s, d) => `${neighbour(s, d.from)?.name ?? 'A neighbour'} is ${neighbour(s, d.from)?.strength ?? 'many'} strong to your ${s.people.length}, and says a quarter of what is in your store is the price of being left alone.`,
+    weight: (s) => (bully(s) ? 1 : 0),
+    setup: (ctx) => ({ from: bully(ctx.s)!.id }),
+    choices: [
+      {
+        label: 'Pay', detail: 'Lose a quarter of the food stored. They have 10 less against you. Nobody is proud of it.',
+        apply(ctx, d) {
+          const lost = loseFood(ctx.s, 0.25);
+          mood(ctx.s, -3);
+          provoke(ctx.s, -10, d.from);
+          result(ctx, 'tribute_demand', `${neighbour(ctx.s, d.from)?.name ?? 'The neighbours'} were paid ${lost} food and went home.`, 'neutral');
+        },
+      },
+      {
+        label: 'Refuse', detail: 'They have 15 more against you, and their raiders will come. The bold think better of you.',
+        apply(ctx, d) {
+          provoke(ctx.s, 15, d.from);
+          mood(ctx.s, 3, ctx.s.people.filter((p) => expressed(p, 'boldness') >= 55));
+          result(ctx, 'tribute_demand', `${neighbour(ctx.s, d.from)?.name ?? 'The neighbours'} were sent away with nothing. They will be back, and not to ask.`, 'neutral');
+        },
+      },
+    ],
+  },
+  {
+    id: 'neighbour_help', title: 'A neighbour asks for help', kind: 'people',
+    text: (s, d) => `${neighbour(s, d.from)?.name ?? 'A neighbour'} is at odds with ${neighbour(s, d.foe)?.name ?? 'another village'} and asks your village to stand with it.`,
+    weight: (s) => (s.neighbours.length >= 2 ? 0.8 : 0),
+    setup: (ctx) => {
+      const byEnmity = [...ctx.s.neighbours].sort((a, b) => a.enmity - b.enmity || a.id - b.id);
+      return { from: byEnmity[0].id, foe: byEnmity[byEnmity.length - 1].id };
+    },
+    choices: [
+      {
+        label: 'Stand with them', detail: 'They have 20 less against you. The other village has 15 more. It costs a little food.',
+        apply(ctx, d) {
+          loseFood(ctx.s, 0.05);
+          provoke(ctx.s, -20, d.from);
+          provoke(ctx.s, 15, d.foe);
+          result(ctx, 'neighbour_help', `The village stood with ${neighbour(ctx.s, d.from)?.name}. ${neighbour(ctx.s, d.foe)?.name} will remember whose side it took.`, 'neutral');
+        },
+      },
+      {
+        label: 'Stay out of it', detail: 'Those who asked have 6 more against you.',
+        apply(ctx, d) {
+          provoke(ctx.s, 6, d.from);
+          result(ctx, 'neighbour_help', `The village stayed out of it. ${neighbour(ctx.s, d.from)?.name} had hoped for better.`, 'neutral');
+        },
+      },
+    ],
+  },
+  {
+    id: 'refugees', title: 'A neighbour\u2019s bad year', kind: 'people',
+    text: (s, d) => `The harvest failed at ${neighbour(s, d.from)?.name ?? 'a neighbouring village'}. A few of its families are at the edge of your fields, asking to be fed and taken in.`,
+    weight: (s) => (s.neighbours.length && !has(s, 'closed') ? 0.8 : 0),
+    setup: (ctx) => ({ from: ctx.s.neighbours[ctx.s.quarter % ctx.s.neighbours.length].id }),
+    choices: [
+      {
+        label: 'Take them in', detail: 'More hands and other natures, on whatever terms you set for strangers. Their village has 8 less against you.',
+        apply(ctx, d) {
+          const group = arrivals(ctx, 3);
+          provoke(ctx.s, -8, d.from);
+          result(ctx, 'refugees', `${group.length} people from ${neighbour(ctx.s, d.from)?.name ?? 'the neighbours'} were taken in. Their village will not forget it.`, 'good', group.map((p) => p.id));
+        },
+      },
+      {
+        label: 'Send them home', detail: 'Their village has 4 more against you.',
+        apply(ctx, d) {
+          provoke(ctx.s, 4, d.from);
+          result(ctx, 'refugees', `The families from ${neighbour(ctx.s, d.from)?.name ?? 'the neighbours'} were sent home hungry.`, 'neutral');
         },
       },
     ],
@@ -460,7 +578,7 @@ export const EVENTS: EventDef[] = [
           const { s } = ctx;
           const group = captives(ctx, ctx.rng.int(4, 6));
           for (const p of members(s)) p.approval = clamp(p.approval - Math.max(0, (expressed(p, 'cooperation') - 50) / 5));
-          s.enmity = clamp(s.enmity + 6);
+          provoke(s, 6);
           fact(ctx, { type: 'captured', ref: 'strangers_ask', who: group.map((p) => p.id), amount: group.length, tone: 'neutral', text: `${group.length} strangers who asked for shelter were seized.` });
           result(ctx, 'strangers_ask', `The strangers were seized and made slaves.`, 'neutral', group.map((p) => p.id));
         },

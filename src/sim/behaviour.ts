@@ -1,3 +1,4 @@
+import { coolNeighbours, kinClans, provoke, raidTarget } from './neighbours';
 import { enslave, keepsSlaves } from './bondage';
 import { clanBlow, feudHeat, pickVictim, stir, wrong } from './clans';
 import { GAP_WIDE, standing } from './wealth';
@@ -91,6 +92,7 @@ export const RAID_ENMITY = 5;
  * settles it lower still.
  */
 export function coolEnmity(s: GameState): void {
+  if (s.neighbours.length) return coolNeighbours(s);
   const rest = has(s, 'trade') ? 5 : 15;
   s.enmity = Math.round((s.enmity + (rest - s.enmity) * (has(s, 'trade') ? 0.12 : 0.06)) * 10) / 10;
 }
@@ -193,9 +195,12 @@ export function conflict(ctx: Ctx): number {
       const nerve = avg(party.map((p) => expressed(p, 'boldness'))) / 50;
       const loot = Math.round(party.length * 1.4 * nerve * (1 + eff(s, 'raidLoot')));
       s.food += loot;
-      fact(ctx, { type: 'raid_out', ref: 'raiding', amount: loot, impact: { food: loot }, tone: 'neutral', text: `A raiding party of ${party.length} brought back ${loot} food from the neighbours.` });
+      const prey = raidTarget(s);
+      fact(ctx, { type: 'raid_out', ref: 'raiding', amount: loot, impact: { food: loot }, tone: 'neutral', text: `A raiding party of ${party.length} brought back ${loot} food from ${prey ? prey.name : 'the neighbours'}.` });
+      // A clan does not thank the government for raiding its in-laws.
+      if (prey) for (const clan of kinClans(s, prey)) wrong(ctx, clan, 3, `you raid their kin at ${prey.name}`);
       for (const p of party) if (rng.chance(0.01)) die(ctx, p, 'violence', `${p.name} was killed on a raid.`);
-      s.enmity = clamp(s.enmity + RAID_ENMITY);
+      provoke(s, RAID_ENMITY, prey?.id);
       if (keepsSlaves(s)) {
         // Each handful of raiders has a chance of bringing someone back. The neighbours only have so many to lose.
         let taken = 0;
@@ -203,7 +208,7 @@ export function conflict(ctx: Ctx): number {
         taken = Math.min(taken, 4);
         if (taken) {
           const group = captives(ctx, taken);
-          s.enmity = clamp(s.enmity + 2 * taken);
+          provoke(s, 2 * taken, prey?.id);
           fact(ctx, { type: 'captured', ref: 'raiding', who: group.map((q) => q.id), amount: group.length, tone: 'neutral', text: `The raiding party brought back ${group.length} ${group.length === 1 ? 'captive' : 'captives'} to be slaves.` });
         }
       }

@@ -5,6 +5,7 @@ import { refreshCombinations } from './combinations';
 import { keepDemand } from './demands';
 import { checkEndings, unasked } from './endings';
 import { chooseVillageGovernance } from './governing';
+import { setStance } from './neighbours';
 import { resolveEvent } from './events';
 import { runQuarter } from './quarter';
 import { openRng } from './rng';
@@ -62,6 +63,10 @@ function apply(ctx: Ctx, action: Action): void {
     case 'RepealPolicy': {
       if (s.phase !== 'playing') return reject(ctx, 'Policies cannot be changed right now.');
       return measured(ctx, ['policy_enacted', 'policy_repealed'], () => (action.type === 'EnactPolicy' ? enact(ctx, action.id) : repeal(ctx, action.id)));
+    }
+    case 'SetStance': {
+      if (s.phase !== 'playing') return reject(ctx, 'That cannot be decided right now.');
+      return setStance(ctx, action.neighbour, action.stance);
     }
     case 'ResolveEvent': {
       resolveEvent(ctx, action.choice);
