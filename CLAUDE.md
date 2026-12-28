@@ -47,6 +47,12 @@ people changes how it behaves through nature (inherited traits) and nurture (pol
   holds against the government (`wrong` / `soothe`) and lowers its members' approval; bad blood (`stir`) comes
   from blows across clans, disputes and quarrels, and makes their people fight. Size, mood and marriage ties are
   derived. Anything that harms or favours a group of people should say what it does to their clans.
+- **Wealth.** In a village a grown person who is not a slave holds `wealth` (`src/sim/wealth.ts`): what their
+  household neither ate nor gave away. `state.wealth` (`gap`, a Gini coefficient 0 to 100, and `mean`) is measured
+  each season; `standing(s, p)` is where someone stands against the average, and is zero for everyone while the gap
+  is small. A policy's `approval.byWealth` is added for the rich and taken from the poor, so pass the state to
+  `policyFeeling`. Savings feed a household only after the common store has given what it can.
+- **Policies of an era.** `requires.era` hides a policy from a tribe; `villageWays` puts a village's defaults in force.
 - **Content is data.** Policies, governance forms and events live in `src/content`.
 - Each turn is one quarter. Ages are stored in quarters.
 

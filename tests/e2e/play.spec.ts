@@ -337,3 +337,29 @@ test('Given a village, when I look at its clans, then I see who they are and can
   await page.locator('.dot:not(.dot-faded)').first().click();
   await expect(page.locator('.person')).toContainText(first!);
 });
+
+test('Given a village, when I shade it by wealth and open property, then I see who holds what and the choices a village has', async ({ page }) => {
+  const { readFileSync } = await import('node:fs');
+  await page.evaluate((t) => localStorage.setItem('mockracy.playthrough', t), readFileSync('tests/fixtures/village-large.json', 'utf8'));
+  await page.goto('/');
+  await page.getByLabel('Shade by').selectOption('wealth');
+  await expect(page.locator('.legend')).toContainText('Twice the average or more');
+  await expect(page.getByRole('button', { name: 'Rich and poor' }).first()).toBeVisible();
+  await page.getByRole('tab', { name: /Sharing and property/ }).click();
+  // One way of holding land and one of inheriting is always in force.
+  await expect(page.getByRole('group', { name: 'Who holds the land' })).toContainText('In force');
+  await expect(page.getByRole('group', { name: 'Who holds the land' }).locator('[data-policy]')).toHaveCount(3);
+  await expect(page.getByRole('group', { name: 'Who inherits' })).toContainText('In force');
+  await expect(page.getByRole('group', { name: 'Who inherits' }).locator('[data-policy]')).toHaveCount(4);
+  await shot(page, '19-wealth');
+  await page.locator('.field .dot-adult').first().click();
+  await expect(page.locator('.person')).toContainText('Holds in goods and stored food');
+});
+
+test('Given a tribe, when I open property, then land and inheritance are not offered', async ({ page }) => {
+  await page.getByRole('article').filter({ hasText: 'A natural leader' }).getByRole('button', { name: 'Govern this way' }).click();
+  await page.getByRole('tab', { name: /Sharing and property/ }).click();
+  await expect(page.locator('[data-policy="communal_pot"]')).toBeVisible();
+  await expect(page.locator('[data-policy="household_land"]')).toHaveCount(0);
+  await expect(page.getByLabel('Shade by').locator('option[value="wealth"]')).toHaveCount(0);
+});

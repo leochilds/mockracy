@@ -50,6 +50,8 @@ export interface Person {
   status: Standing;
   /** The quarter this person became a slave or arrived as a newcomer, or -1. */
   boundSince: number;
+  /** Goods and stored food this person holds. Nobody holds any until the tribe is a village. */
+  wealth: number;
   /** The clan this person belongs to, once the tribe is a village. Newcomers and slaves have none. */
   clan: number | null;
 }
@@ -136,6 +138,8 @@ export interface GameState {
   clans: Clan[];
   /** Bad blood between pairs of clans, as `lowerId:higherId`, 0 to 100. */
   feuds: Record<string, number>;
+  /** How wealth is spread, measured each season: the gap (0 to 100) and what a grown person holds on average. */
+  wealth: { gap: number; mean: number };
   /** Ids of the strengths and dangers that hold right now. Refreshed after every action. */
   combinations: string[];
   pendingEvent: PendingEvent | null;
@@ -207,6 +211,8 @@ export interface PolicyDef {
   initial?: boolean;
   requires?: {
     minPop?: number;
+    /** Only exists from this era on. */
+    era?: Era;
     /** All of these must be active. */
     policies?: string[];
     /** At least one of these must be active. */
@@ -216,8 +222,8 @@ export interface PolicyDef {
   law?: boolean;
   /** Long-run push on nurtured traits, in trait points. */
   nurture?: Partial<Traits>;
-  /** How people feel about the policy: a base, plus a weight per trait (applied to trait minus 50, over 50). */
-  approval?: { base?: number; byTrait?: Partial<Traits> };
+  /** How people feel about the policy: a base, plus a weight per trait (applied to trait minus 50, over 50), plus a weight by wealth. */
+  approval?: { base?: number; byTrait?: Partial<Traits>; /** Added for the richest, taken from the poorest, where there is a gap between them. */ byWealth?: number };
   /** Added to the fear people settle at. */
   fear?: number;
   /** Numeric modifiers read by the simulation. */

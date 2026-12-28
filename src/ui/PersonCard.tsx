@@ -1,4 +1,4 @@
-import { clanOf, folk, obeyChance, person, violenceChance, years, type GameState } from '../sim';
+import { GAP_FELT, clanOf, standing, folk, obeyChance, person, violenceChance, years, type GameState } from '../sim';
 import { ROLE_LABEL, when } from './text';
 import { TraitRadar } from './TraitRadar';
 
@@ -39,6 +39,12 @@ export function PersonCard({ state, id, onClose }: { state: GameState; id: numbe
         <div><dt>Fears you</dt><dd>{p.fear}</dd></div>
         <div><dt>Hunger</dt><dd>{p.hunger}</dd></div>
         <div><dt>Health</dt><dd>{p.health}</dd></div>
+        {state.era === 'village' && years(p) >= 15 && p.status !== 'slave' && (
+          <div>
+            <dt>Holds in goods and stored food</dt>
+            <dd>{Math.round(p.wealth * 10) / 10}{state.wealth.gap >= GAP_FELT ? (standing(state, p) <= -0.5 ? ', poor' : standing(state, p) >= 0.8 ? ', rich' : '') : ''}</dd>
+          </div>
+        )}
         {years(p) >= 15 && <div><dt>Likely to obey a law</dt><dd>{pct(obeyChance(p, state))}</dd></div>}
         {years(p) >= 15 && <div><dt>Likely to attack someone this season</dt><dd>{pct(violenceChance(state, p))}</dd></div>}
       </dl>

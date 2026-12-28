@@ -54,6 +54,8 @@ export function policyNotes(def: PolicyDef): string[] {
     if (liked.length) out.push(`Liked by people with ${liked.join(' or ')}.`);
     if (disliked.length) out.push(`Disliked by people with ${disliked.join(' or ')}.`);
   }
+  if ((def.approval?.byWealth ?? 0) > 0) out.push('Where some hold much more than others, the rich are for it and the poor against.');
+  if ((def.approval?.byWealth ?? 0) < 0) out.push('Where some hold much more than others, the poor are for it and the rich against.');
   if ((def.approval?.base ?? 0) > 0) out.push('Generally popular.');
   if ((def.approval?.base ?? 0) < 0) out.push('Generally unpopular.');
   if (def.fear) out.push('Makes people more afraid of the government.');

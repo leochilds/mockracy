@@ -2,6 +2,7 @@ import type { GameState, Person, Role, Season } from './types';
 import { ELDER_AGE, avg, clamp, eff, expressed, fact, has, measured, householdOf, isAdult, isSlave, round1, season, years, type Ctx } from './util';
 import { obeys } from './behaviour';
 import { reconcile } from './clans';
+import { KEPT, spread } from './wealth';
 
 const FORAGE: Record<Season, number> = { spring: 1.0, summer: 1.35, autumn: 1.3, winter: 0.45 };
 const HUNT: Record<Season, number> = { spring: 1.0, summer: 1.0, autumn: 1.1, winter: 0.8 };
@@ -102,6 +103,8 @@ export function produce(ctx: Ctx): Harvest {
 
   const crafted = by('craft').reduce((a, p) => a + 1.2 * effort(p), 0) * (1 + eff(s, 'craft')) + s.people.length * 0.03 + (has(s, 'trade') ? 3 : 0);
   s.materials = round1(s.materials + crafted);
+  // In a village, what a maker makes beyond the common need is theirs.
+  if (s.era === 'village') for (const p of by('craft')) if (!isSlave(p)) p.wealth = round1(p.wealth + 0.3 * effort(p));
 
   // Where people leave the work to others, members bring in less. Slaves are not given the choice.
   const slack = eff(s, 'slack');
@@ -155,16 +158,36 @@ export function distribute(ctx: Ctx, harvest: Harvest): void {
   const defiers: number[] = [];
   const handedOver: number[] = [];
   const tribute = eff(s, 'tribute');
+  const village = s.era === 'village';
+  // Whoever holds the land keeps back part of what it gives before any sharing.
+  const landKeep = village ? eff(s, 'landKeep') : 0;
+  const clanPots = new Map<number, number>();
+  let tributePaid = 0;
   for (const p of s.people) {
     let made = harvest.produced.get(p.id) ?? 0;
     if (made <= 0) continue;
+    tributePaid += made * tribute;
     made *= 1 - tribute;
     // A slave keeps nothing: everything they gather is the tribe's.
-    const share = isSlave(p) ? 1 : p.role === 'child' ? 0 : shareFraction(ctx, p, defiers);
+    let share = isSlave(p) ? 1 : p.role === 'child' ? 0 : shareFraction(ctx, p, defiers);
+    const fromLand = landKeep > 0 && !isSlave(p) && (p.role === 'farm' || p.role === 'herd');
+    if (fromLand) share *= 1 - landKeep;
     if (isSlave(p)) handedOver.push(p.id);
     pool += made * share;
     sharedTotal += made * share;
-    homes.get(householdOf(s, p, byId))!.store += made * (1 - share);
+    // Where the clans hold the land, what is kept back is the clan's, not the household's.
+    if (fromLand && eff(s, 'clanLand') && p.clan != null) clanPots.set(p.clan, (clanPots.get(p.clan) ?? 0) + made * (1 - share));
+    else homes.get(householdOf(s, p, byId))!.store += made * (1 - share);
+  }
+  for (const [clan, pot] of clanPots) {
+    const theirs = [...homes.values()].filter((h) => h.members.some((p) => isAdult(p) && p.clan === clan));
+    const need = theirs.reduce((a, h) => a + h.members.reduce((b, p) => b + foodNeed(p), 0), 0);
+    for (const h of theirs) h.store += need > 0 ? (pot * h.members.reduce((b, p) => b + foodNeed(p), 0)) / need : 0;
+  }
+  // In a village, tribute is the leader's to keep.
+  if (village && tributePaid > 0) {
+    const leader = byId.get(s.leaderId ?? -1);
+    if (leader) leader.wealth = round1(leader.wealth + tributePaid * KEPT);
   }
   if (defiers.length) {
     const law = ['communal_pot', 'hunters_share', 'family_stores'].find((id) => has(s, id))!;
@@ -183,6 +206,7 @@ export function distribute(ctx: Ctx, harvest: Harvest): void {
   for (const [id, home] of homes) {
     const need = home.members.reduce((a, p) => a + foodNeed(p), 0);
     const eaten = id === -1 ? 0 : Math.min(need, home.store);
+    const keepers = village && id !== -1 ? home.members.filter((p) => isAdult(p) && !isSlave(p)) : [];
     const frac = need > 0 ? eaten / need : 1;
     for (const p of home.members) {
       got.set(p.id, foodNeed(p) * frac);
@@ -191,7 +215,10 @@ export function distribute(ctx: Ctx, harvest: Harvest): void {
     // What a household cannot eat, it gives away only as far as it is inclined to.
     if (id !== -1) {
       const giving = avg(home.members.filter(isAdult).map((p) => generosity(s, p)));
-      pool += (home.store - eaten) * giving;
+      const over = Math.max(0, home.store - eaten);
+      pool += over * giving;
+      // What it neither eats nor gives away, it keeps: in a village that is the beginning of wealth.
+      if (keepers.length) spread(keepers, over * (1 - giving) * KEPT);
     }
   }
   // The tribe's food makes up what households lack. Where slaves eat last, members are filled first.
@@ -209,11 +236,25 @@ export function distribute(ctx: Ctx, harvest: Harvest): void {
     pool -= fromPool;
   }
 
+  // A household still short after the common store has given what it can falls back on what it has put by.
+  const own = new Map<number, number>();
+  if (village) {
+    for (const [id, home] of homes) {
+      if (id === -1) continue;
+      const keepers = home.members.filter((p) => isAdult(p) && !isSlave(p));
+      const short = home.members.reduce((a, p) => a + (foodNeed(p) - got.get(p.id)!) * (1 - top[isSlave(p) ? 'slave' : 'free']), 0);
+      if (!keepers.length || short <= 0.01) continue;
+      const drawn = short - spread(keepers, -short);
+      for (const p of home.members) own.set(p.id, drawn / short);
+    }
+  }
+
   let fedSum = 0;
   let eatenTotal = 0;
   for (const p of s.people) {
     const need = foodNeed(p);
-    const have = got.get(p.id)! + (need - got.get(p.id)!) * top[isSlave(p) ? 'slave' : 'free'];
+    const fromStore = top[isSlave(p) ? 'slave' : 'free'];
+    const have = got.get(p.id)! + (need - got.get(p.id)!) * (fromStore + (1 - fromStore) * (own.get(p.id) ?? 0));
     const f = clamp(have / need, 0, 1);
     eatenTotal += have;
     fedSum += f;

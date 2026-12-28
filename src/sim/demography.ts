@@ -4,6 +4,7 @@ import { inherit } from './traits';
 import type { GameState, Person } from './types';
 import { enslave } from './bondage';
 import { stir } from './clans';
+import { inherit as inheritWealth } from './wealth';
 import { ADULT_AGE, clamp, eff, expressed, fact, has, householdOf, isAdult, isFree, isSlave, removePeople, season, years, zeroTraits, type Ctx } from './util';
 
 export function agePeople(ctx: Ctx): void {
@@ -41,6 +42,7 @@ function baseHazard(ageYears: number): number {
 
 export function die(ctx: Ctx, p: Person, cause: string, text?: string): void {
   fact(ctx, { type: 'death', who: [p.id], ref: cause, text: text ?? `${p.name} died of ${cause}, aged ${years(p)}.`, tone: 'bad' });
+  inheritWealth(ctx, p);
   removePeople(ctx.s, [p.id]);
 }
 
