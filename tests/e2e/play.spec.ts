@@ -460,3 +460,24 @@ test('Given a tribe, when I look for the neighbours, then there is no panel for 
   await expect(page.getByRole('heading', { name: 'The tribe', exact: true })).toBeVisible();
   await expect(page.getByLabel('The neighbours', { exact: true })).toHaveCount(0);
 });
+
+test('Given a large village on a narrow screen, when I look, then clans, neighbours and specialists fit the width', async ({ page }) => {
+  const { readFileSync } = await import('node:fs');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate((t) => localStorage.setItem('mockracy.playthrough', t), readFileSync('tests/fixtures/village-crafts.json', 'utf8'));
+  await page.goto('/');
+  await expect(page.getByLabel('The neighbours', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Specialists', { exact: true })).toBeVisible();
+  // Nothing is wider than the screen: the page does not scroll sideways.
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  expect(overflow).toBeLessThanOrEqual(1);
+  await shot(page, '26-village-narrow');
+});
+
+test('Given a village that has become a town, when I look, then the game says so and offers a new one', async ({ page }) => {
+  const { readFileSync } = await import('node:fs');
+  const game = JSON.parse(readFileSync('docs/walkthroughs/village-council.json', 'utf8'));
+  await page.evaluate((t) => localStorage.setItem('mockracy.playthrough', t), JSON.stringify(game));
+  await page.goto('/');
+  await expect(page.getByText(/has become a town/i).first()).toBeVisible({ timeout: 60000 });
+});

@@ -42,13 +42,26 @@ export function conspirators(ctx: Ctx['s']) {
   return members(ctx).filter((p) => p.id !== ctx.leaderId && expressed(p, 'aggression') > 60 && expressed(p, 'boldness') > 60 && p.approval < 35 && p.fear < 75);
 }
 
+/** Past this many members, plotters count by their share of the village and not by their number. */
+export const CROWD = 40;
+
+/**
+ * The chance that someone moves against the government this season. In a tribe every malcontent is known
+ * and counts; in a village a handful is lost in the crowd, and it takes the same share of the people to be as dangerous.
+ */
+export function plotChance(s: Ctx['s']): number {
+  if (!s.governance) return 0;
+  const plotters = conspirators(s).length;
+  const weight = s.era === 'village' ? Math.min(1, CROWD / Math.max(1, members(s).length)) : 1;
+  return Math.min(0.35, 0.04 * plotters * weight * GOVERNANCE[s.governance].plotFactor * Math.max(0.2, 1 + eff(s, 'plots')));
+}
+
 /** Each quarter: a plot if one is ripe, otherwise perhaps something from the wider world. */
 export function drawEvent(ctx: Ctx): void {
   const { s, rng } = ctx;
   const plotters = conspirators(s);
   if (plotters.length && s.governance) {
-    const chance = Math.min(0.35, 0.04 * plotters.length * GOVERNANCE[s.governance].plotFactor * Math.max(0.2, 1 + eff(s, 'plots')));
-    if (rng.chance(chance)) {
+    if (rng.chance(plotChance(s))) {
       const who = rng.pick(plotters);
       // The frightened do not challenge in the open, and many of them never act at all.
       if (who.fear < 40) return triggerEvent(ctx, 'challenger', { who: who.id });

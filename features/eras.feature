@@ -100,3 +100,18 @@ Feature: Eras
     And the likelihood of "sickness" is noted
     When the tribe has grown to 400 people
     Then the likelihood of "sickness" is as noted
+
+  Scenario: In a village a handful of plotters is lost in the crowd
+    Given a village with seed 42 ruled by the eldest
+    When 4 members are aggressive, bold and unhappy
+    Then the chance of a move against the leader this season is under 8%
+
+  Scenario: In a tribe the same handful is a real threat
+    Given a tribe with seed 42 ruled by the eldest
+    When 4 members are aggressive, bold and unhappy
+    Then the chance of a move against the leader this season is over 7%
+
+  Scenario: A village with many plotters is still in danger
+    Given a village with seed 42 ruled by the eldest
+    When 25 members are aggressive, bold and unhappy
+    Then the chance of a move against the leader this season is over 15%

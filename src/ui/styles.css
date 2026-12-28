@@ -346,3 +346,12 @@ h4 { margin: 0 0 4px; font-size: 0.86rem; font-weight: 700; }
 .asked-tag { margin-left: 8px; font-size: 0.74rem; font-weight: 600; background: var(--ochre); border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
 .asked-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #b7791f; margin-left: 6px; }
 @media (max-width: 520px) { .stakes { grid-template-columns: 1fr; } }
+/* A phone has no room for six columns: the meters shrink, the numbers close up, and anything still too wide scrolls inside its card. */
+.card.clans { overflow-x: auto; }
+@media (max-width: 520px) {
+  .clan-table { font-size: 0.82rem; }
+  .clan-table th, .clan-table td { padding-right: 5px; }
+  .clan-table .num { padding-right: 8px; }
+  .clan-table .clan-meter { width: 40px; }
+  .clan-table thead th { font-size: 0.74rem; }
+}

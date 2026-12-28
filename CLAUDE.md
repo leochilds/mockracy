@@ -74,14 +74,21 @@ people changes how it behaves through nature (inherited traits) and nurture (pol
   is small. A policy's `approval.byWealth` is added for the rich and taken from the poor, so pass the state to
   `policyFeeling`. Savings feed a household only after the common store has given what it can.
 - **Policies of an era.** `requires.era` hides a policy from a tribe; `villageWays` puts a village's defaults in force.
+- **Rules for a crowd.** A rule that counts heads (plotters, raiders, the sick) was tuned for 30 to 150 people. In a village
+  ask whether it should go by share instead (`plotChance` in `src/sim/events.ts` does, past `CROWD` members), and keep
+  the tribe's arithmetic unchanged so era-one playthroughs replay.
+- **Auto-players read the screen.** `scripts/players.ts` should only use what a player can see (support shown on an
+  event, situation levels, clan warnings). When a balance run looks wrong, check first whether the simulated player is
+  ignoring something the interface shows.
 - **Content is data.** Policies, governance forms and events live in `src/content`.
 - Each turn is one quarter. Ages are stored in quarters.
 
 ## Commands
 `npm run check` (types, stories, unit tests) · `npm run e2e` (Playwright) · `npm run dev` ·
 `npm run sim -- --seeds 50` (balance report) · `npm run replay -- <file>` ·
-`npm run balance` (typical game per form) · `npm run walkthroughs` (rewrite `docs/walkthroughs/`; do this
-after any rule change, or the stored walkthrough tests fail)
+`npm run balance` (typical game per form; `-- --town` plays on to a town, `--village chief` fixes the village's form) ·
+`npm run walkthroughs` (rewrite `docs/walkthroughs/`: one per tribe form, and `village-*.md` for the village each most
+often becomes; takes several minutes; do this after any rule change, or the stored walkthrough tests fail)
 
 ## Workflow
 Feature branches, merged to `main` without review. `main` deploys to GitHub Pages.
