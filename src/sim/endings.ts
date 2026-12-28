@@ -1,3 +1,4 @@
+import { GOVERNANCE } from '../content/governance';
 import { foundClans } from './clans';
 import { avgApproval, avgFear } from './politics';
 import { POLICIES, POLICY_BY_ID } from '../content/policies';
@@ -43,7 +44,14 @@ export function becomeVillage(ctx: Ctx): void {
   s.era = 'village';
   villageWays(s);
   foundClans(ctx);
+  // A village must decide again how it is governed. Nothing else happens until it has.
+  s.heritage = s.governance;
+  s.pendingEvent = null;
+  s.phase = 'chooseGovernance';
 }
+
+/** A village still under a tribe's government that has not yet been asked how it will be governed. */
+export const unasked = (s: GameState) => s.era === 'village' && !s.ending && s.heritage == null && !!s.governance && GOVERNANCE[s.governance].era === 'tribe';
 
 /** Checked at the end of every quarter and after every event. */
 export function checkEndings(ctx: Ctx, quarterEnded: boolean): void {
@@ -52,16 +60,17 @@ export function checkEndings(ctx: Ctx, quarterEnded: boolean): void {
 
   if (!s.ending && quarterEnded) {
     const approval = avgApproval(s);
-    const strongest = s.governance === 'strongest';
-    // The strongest need not be liked, but must be feared. Hated and unfeared, the tribe rises.
-    const lost = strongest ? approval < 25 && avgFear(s) < 30 : approval < (s.governance === 'leader' ? 30 : 22);
-    const patience = s.governance === 'elder' ? 8 : 6;
+    const gov = s.governance ? GOVERNANCE[s.governance] : null;
+    // Whoever rules by fear need not be liked, but must be feared. Hated and unfeared, the tribe rises.
+    const byFear = gov?.loses.fear != null;
+    const lost = !!gov && approval < gov.loses.approval && (!byFear || avgFear(s) < gov.loses.fear!);
+    const patience = gov?.loses.patience ?? 6;
     s.lowApprovalStreak = lost ? s.lowApprovalStreak + 1 : 0;
     if (s.lowApprovalStreak === patience - 2) {
-      fact(ctx, { type: 'warning', tone: 'bad', text: strongest ? 'The tribe hates its ruler and has stopped being afraid. This cannot go on much longer.' : 'The tribe has all but stopped listening to its leader. This cannot go on much longer.' });
+      fact(ctx, { type: 'warning', tone: 'bad', text: byFear ? 'The tribe hates its ruler and has stopped being afraid. This cannot go on much longer.' : 'The tribe has all but stopped listening to its leader. This cannot go on much longer.' });
     }
     if (s.lowApprovalStreak >= patience) {
-      if (strongest) end(ctx, 'uprising', 'The tribe rose together against the rule of the strongest. No one took the old leader\'s place: they chose another way to live. Your government is over.');
+      if (byFear) end(ctx, 'uprising', 'The tribe rose together against the rule of the strongest. No one took the old leader\'s place: they chose another way to live. Your government is over.');
       else end(ctx, 'deposed', 'The tribe stopped listening. One morning the families simply chose someone else, and your government was over.');
     }
 

@@ -8,10 +8,11 @@ import { collectAuthority, succession, updateOpinion } from './politics';
 import { demands } from './demands';
 import { checkEndings, villageWays } from './endings';
 import { tendWealth } from './wealth';
+import { giveLargesse, heirOf } from './governing';
 import { drawEvent } from './events';
 import { summarise } from './setup';
 import { driftNurture } from './traits';
-import { measured, type Ctx } from './util';
+import { measured, person, type Ctx } from './util';
 
 /** Everything that happens when the player ends a quarter, in order. */
 export function runQuarter(ctx: Ctx): void {
@@ -31,10 +32,12 @@ export function runQuarter(ctx: Ctx): void {
   trials(ctx);
   coolEnmity(s);
   tendWealth(ctx);
+  giveLargesse(ctx);
   tendClans(ctx);
   driftNurture(s, { violenceRate });
   updateOpinion(ctx, violenceRate);
   measured(ctx, ['succession'], () => succession(ctx));
+  if (s.governance === 'chief' && person(s, s.leaderId)) s.heirId = heirOf(s)?.id ?? null;
   collectAuthority(ctx);
   agePeople(ctx);
   s.quarter += 1;

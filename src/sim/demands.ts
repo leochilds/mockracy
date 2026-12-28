@@ -2,6 +2,7 @@ import { GOVERNANCE } from '../content/governance';
 import { POLICIES, POLICY_BY_ID } from '../content/policies';
 import { consent, enactBar, feelingAboutChange, repealBar, type Consent } from './policies';
 import { pickLeader } from './politics';
+import { speakerFor } from './governing';
 import { SEASONS, type Demand, type GameState } from './types';
 import { avg, clamp, fact, measured, members, person, round1, type Ctx } from './util';
 
@@ -94,6 +95,9 @@ function ignore(ctx: Ctx, d: Demand): void {
     s.authority = round1(Math.max(0, s.authority + stakes.authority));
     const cost =
       s.governance === 'elder' ? 'The eldest is thought less of for it.'
+      : s.governance === 'chief' ? 'The other clans say the chief hears only their own kin.'
+      : s.governance === 'council' ? 'A council that does not answer is not much of a council.'
+      : s.governance === 'giver' ? 'Those who eat at your table think less of the hand that feeds them.'
       : s.governance === 'strongest' ? `${speaker ? `${speaker.name} asked to their face, was refused, and nothing happened to them. ` : ''}The tribe is a little less afraid.`
       : 'Those who wanted it think less of their leader.';
     fact(ctx, { type: 'demand_ignored', ref: d.policy, who: speaker ? [speaker.id] : undefined, tone: 'bad', text: `The tribe asked for ${demandText(s, d)}, waited a year, and was not answered. ${cost}` });
@@ -107,7 +111,7 @@ function raise(ctx: Ctx): void {
   const top = popularChanges(s)[0];
   if (!top || !s.governance) return;
   // Whoever would lead if the leader did not is the one with the standing to ask.
-  const speaker = pickLeader(s, s.governance, s.leaderId);
+  const speaker = speakerFor(s) ?? pickLeader(s, s.governance, s.leaderId);
   s.demand = { policy: top.policy, kind: top.kind, by: speaker?.id ?? null, since: s.quarter, due: s.quarter + TERM };
   const who = GOVERNANCE[s.governance].demand.who;
   fact(ctx, {

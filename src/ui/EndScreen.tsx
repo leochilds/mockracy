@@ -26,6 +26,7 @@ export function EndScreen({ state, game }: { state: GameState; game: GameApi }) 
       <p className="lede">{e.text}</p>
       <p>
         Your government lasted {Math.floor(e.quarter / 4)} years and {e.quarter % 4} seasons, ending in {when(e.quarter).toLowerCase()}. It went from {start.population} people to {state.people.length} under{' '}
+        {state.heritage && state.heritage !== state.governance ? `${GOVERNANCE[state.heritage].name.toLowerCase()} and then ` : ''}
         {GOVERNANCE[state.governance!].name.toLowerCase()}.
       </p>
       <p>

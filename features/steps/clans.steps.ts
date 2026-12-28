@@ -12,31 +12,37 @@ import {
 import { deepFreeze, type GameWorld } from '../support/world';
 import { withCtx } from './people.steps';
 
-const FORMS: Record<string, 'elder' | 'leader' | 'strongest'> = { 'the eldest': 'elder', 'a natural leader': 'leader', 'the strongest': 'strongest' };
+export const FORMS: Record<string, 'elder' | 'leader' | 'strongest'> = { 'the eldest': 'elder', 'a natural leader': 'leader', 'the strongest': 'strongest' };
 const nth = (s: GameState, which: string): Clan => clansBySize(s)[which === 'largest' ? 0 : which === 'second largest' ? 1 : clansBySize(s).length - 1];
 const top2 = (s: GameState) => clansBySize(s).slice(0, 2).map((c) => c.id) as [number, number];
 let pair: [number, number] = [0, 0];
 const grownOf = (s: GameState, clan: number, not?: number) => clanMembers(s, clan).filter((p) => p.id !== s.leaderId && p.id !== not).sort((a, b) => a.id - b.id);
 
-Given(/^a village with seed (\d+) ruled by (the eldest|a natural leader|the strongest)$/, function (this: GameWorld, seed: string, form: string) {
-  this.start(Number(seed));
-  this.act({ type: 'ChooseGovernance', form: FORMS[form] });
-  // Grown the way a tribe grows: fed, settled, and joined by households from outside over the years.
-  withCtx(this, (ctx) => {
+/** Grow a tribe the way tribes grow (fed, settled, joined by households from outside) until it becomes a village. */
+export function growVillage(world: GameWorld, seed: number, form: 'elder' | 'leader' | 'strongest', at: GameWorld['atVillage']) {
+  world.start(seed);
+  world.act({ type: 'ChooseGovernance', form });
+  withCtx(world, (ctx) => {
     const { s } = ctx;
     s.policies = s.policies.filter((p) => p !== 'roaming').concat(['permanent_settlement', 'crops', 'food_stores', 'fishing', 'seed_saving']);
     while (s.people.length < 110) arrivals(ctx, 1);
     for (const p of s.people) p.approval = 70;
     s.food = 5000;
   });
-  this.keepFood = 5000;
-  for (let i = 0; i < 80 && this.state.era === 'tribe'; i++) this.pass(1);
-  assert.equal(this.state.era, 'village', `still a tribe of ${this.state.people.length}`);
-  this.keepFood = undefined;
-  this.edit((s) => {
+  world.keepFood = 5000;
+  world.atVillage = at;
+  for (let i = 0; i < 80 && world.state.era === 'tribe'; i++) world.pass(1);
+  assert.equal(world.state.era, 'village', `still a tribe of ${world.state.people.length}`);
+  world.keepFood = undefined;
+  world.edit((s) => {
     s.food = s.people.length * 3;
   });
-  this.seen = this.seen.filter((f) => f.type === 'clans_founded');
+  world.seen = world.seen.filter((f) => f.type === 'clans_founded');
+}
+
+// A village still under the government it had as a tribe: for what is true of villages however they are governed.
+Given(/^a village with seed (\d+) ruled by (the eldest|a natural leader|the strongest)$/, function (this: GameWorld, seed: string, form: string) {
+  growVillage(this, Number(seed), FORMS[form], 'keep');
 });
 
 Then('there are no clans', function (this: GameWorld) {

@@ -1,4 +1,6 @@
 import { FIRST_DEMAND } from './demands';
+import { unasked } from './endings';
+import { foundClans } from './clans';
 import { newGame } from './setup';
 import { step } from './step';
 import type { Action, GameState } from './types';
@@ -39,6 +41,10 @@ export function adoptState(state: GameState): GameState {
   s.refused ??= {};
   s.clans ??= [];
   s.feuds ??= {};
+  if (s.heritage === undefined) s.heritage = null;
+  if (s.rulingClan === undefined) s.rulingClan = null;
+  if (s.heirId === undefined) s.heirId = null;
+  s.largesse ??= 0;
   s.wealth ??= { gap: 0, mean: 0 };
   if (!s.era) {
     // Reaching 150 people used to end the game. Such a game is a village now, and can be carried on.
@@ -54,6 +60,13 @@ export function adoptState(state: GameState): GameState {
     p.boundSince ??= -1;
     if (p.clan === undefined) p.clan = null;
     p.wealth ??= 0;
+  }
+  // A village from before villages chose their own government is asked now, with its clans formed so
+  // that they can be asked too. Founding clans uses no chance, and what it would report is not news.
+  if (unasked(s) && s.phase === 'playing') {
+    if (!s.clans.length) foundClans({ s, rng: undefined as never, facts: [] });
+    s.heritage = s.governance;
+    s.phase = 'chooseGovernance';
   }
   return s;
 }

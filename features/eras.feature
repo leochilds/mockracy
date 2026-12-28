@@ -43,11 +43,11 @@ Feature: Eras
     And 1 quarter passes
     Then the era is "village"
 
-  Scenario: The government carries over into the village
+  Scenario: The tribe's ways and its leader carry over until the village has chosen its government
     Given a tribe with seed 42 ruled by the eldest
     And the tribe is a settled village of 160 with full stores
     And the leader is noted
-    When 1 quarter passes
+    When 1 quarter passes without choosing
     Then the tribe has the same leader
     And "permanent_settlement" is in force
 
@@ -82,7 +82,10 @@ Feature: Eras
     When the saved game is opened
     Then the era is "village"
     And the game has not ended
-    And the player can end the quarter
+    And the phase is "chooseGovernance"
+    And there are between 4 and 7 clans
+    When the player chooses governance "council"
+    Then the player can end the quarter
 
   Scenario: A game lost under the old rules stays lost
     Given a tribe with seed 42 ruled by the eldest

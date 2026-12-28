@@ -306,13 +306,43 @@ test('Given a village of several hundred, when I open it, then everyone is still
   await expect(page.getByRole('dialog')).toBeVisible();
 });
 
-test('Given a game that ended at 150 people under the old rules, when I open it, then it carries on as a village', async ({ page }) => {
+test('Given a game that ended at 150 people under the old rules, when I open it, then it carries on as a village that must choose its government', async ({ page }) => {
   const { readFileSync } = await import('node:fs');
   await page.evaluate((t) => localStorage.setItem('mockracy.playthrough', t), readFileSync('tests/fixtures/finished-under-old-rules.json', 'utf8'));
   await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'The tribe has become a village' })).toBeVisible();
+  await expect(page.locator('.gov')).toHaveCount(3);
+  await page.locator('[data-form="council"]').getByRole('button', { name: 'Govern this way' }).click();
   await expect(page.getByRole('heading', { name: 'The village', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: /^End (spring|summer|autumn|winter)$/ })).toBeEnabled();
   await shot(page, '17-carried-on');
+});
+
+test('Given a tribe that has just become a village, when I am asked how it is governed, then I see what each clan wants and my choice takes hold', async ({ page }) => {
+  const { readFileSync } = await import('node:fs');
+  await page.evaluate((t) => localStorage.setItem('mockracy.playthrough', t), readFileSync('tests/fixtures/village-choice.json', 'utf8'));
+  await page.goto('/');
+  await expect(page.getByRole('heading', { name: 'The tribe has become a village' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'What the tribe became' })).toBeVisible();
+  // Three forms, one of them what most people look for, and every clan wanting one of them.
+  await expect(page.locator('.gov')).toHaveCount(3);
+  await expect(page.locator('.gov-welcome')).toHaveCount(1);
+  await expect(page.locator('.gov-welcome')).toContainText('What most people look for');
+  expect(await page.locator('.clan-chips li').count()).toBeGreaterThanOrEqual(4);
+  for (const form of ['chief', 'council', 'giver']) await expect(page.locator(`[data-form="${form}"]`)).toContainText('Would lead first');
+  await shot(page, '20-village-choice');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await shot(page, '20-village-choice-narrow');
+  await page.setViewportSize({ width: 1280, height: 720 });
+  // Choosing against most people's wishes is allowed, and is told.
+  const other = page.locator('.gov:not(.gov-welcome)').first();
+  const name = await other.getByRole('heading').textContent();
+  await other.getByRole('button', { name: 'Govern this way' }).click();
+  await expect(page.locator('.brand')).toContainText(name!);
+  await expect(page.getByLabel('Authority', { exact: true }).first()).toBeVisible();
+  await page.getByRole('button', { name: /^End (spring|summer|autumn|winter)$/ }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await shot(page, '21-village-governed');
 });
 
 test('Given a village, when I look at its clans, then I see who they are and can pick one out among the people', async ({ page }) => {

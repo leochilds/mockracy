@@ -28,6 +28,8 @@ function homes(s: GameState): Person[][] {
   return [...out.entries()].sort((a, b) => a[0] - b[0]).map(([, v]) => v);
 }
 let rich: number[] = [];
+/** The households a scenario has made wealthy. */
+export const wealthy = () => rich;
 let heirs: number[] = [];
 let deadClan = 0;
 const runs: Record<string, { grown: number; shared: number }> = {};

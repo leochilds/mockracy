@@ -47,6 +47,13 @@ people changes how it behaves through nature (inherited traits) and nurture (pol
   holds against the government (`wrong` / `soothe`) and lowers its members' approval; bad blood (`stir`) comes
   from blows across clans, disputes and quarrels, and makes their people fight. Size, mood and marriage ties are
   derived. Anything that harms or favours a group of people should say what it does to their clans.
+- **Governing a village.** Becoming a village sets `phase: 'chooseGovernance'` again; `ChooseGovernance` then takes
+  one of `VILLAGE_GOVERNANCE` (`chief`, `council`, `giver`; rules in `src/sim/governing.ts`). The tribe's form is kept
+  as `state.heritage`. `welcome(s)` says how welcome each form is and which clans want it. What differs between
+  forms is data on `GovernanceDef` where it can be (`temper`, `loses`, `succession`, `byStrength`, `demand`).
+  `state.rulingClan` / `heirId` belong to the chief's line, `state.largesse` to the giver. In stories,
+  "a village ... ruled by the eldest" keeps the tribe's form (for rules true of any village) and
+  "a village ... governed by "council"" chooses one.
 - **Wealth.** In a village a grown person who is not a slave holds `wealth` (`src/sim/wealth.ts`): what their
   household neither ate nor gave away. `state.wealth` (`gap`, a Gini coefficient 0 to 100, and `mean`) is measured
   each season; `standing(s, p)` is where someone stands against the average, and is zero for everyone while the gap

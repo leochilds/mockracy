@@ -67,7 +67,9 @@ function watchList(s: GameState): string[] {
   const out: string[] = [];
   const plotters = conspirators(s);
   if (plotters.length) out.push(`${plotters.length} ${plotters.length === 1 ? 'person is' : 'people are'} aggressive, bold and unhappy enough to move against you: ${plotters.slice(0, 4).map((p) => p.name).join(', ')}${plotters.length > 4 ? ' and others' : ''}.`);
-  if (s.lowApprovalStreak > 0) out.push(s.governance === 'strongest' ? `The ${folk(s)} has hated its ruler without fearing them for ${s.lowApprovalStreak} ${s.lowApprovalStreak === 1 ? 'season' : 'seasons'}. It will rise up if this goes on.` : `Approval has been dangerously low for ${s.lowApprovalStreak} ${s.lowApprovalStreak === 1 ? 'season' : 'seasons'}.`);
+  if (s.lowApprovalStreak > 0) out.push(GOVERNANCE[s.governance!].byStrength ? `The ${folk(s)} has hated its ruler without fearing them for ${s.lowApprovalStreak} ${s.lowApprovalStreak === 1 ? 'season' : 'seasons'}. It will rise up if this goes on.` : `Approval has been dangerously low for ${s.lowApprovalStreak} ${s.lowApprovalStreak === 1 ? 'season' : 'seasons'}.`);
+  if (s.governance === 'chief' && !person(s, s.heirId)) out.push('The chief has no grown heir among their own clan: no child, brother, sister, or child of theirs. If the chief dies now the clan\u2019s oldest takes the place, every other clan disputes it, and half your stored authority is lost.');
+  if (s.governance === 'giver' && s.largesse < 0.5) out.push(`The leader\u2019s household has given ${Math.round(s.largesse * 100)}% of what was looked for of late. Authority and approval both fall with it, and someone richer may offer to take its place.`);
   const angry = restless(s);
   if (angry.length >= 3) out.push(`${angry.length} slaves are neither afraid nor reconciled enough to be relied on. They may rise together.`);
   if (s.enmity >= 40) out.push(`The neighbours have reason to hate the ${folk(s)} (enmity ${Math.round(s.enmity)} of 100). Expect raiders more often, and more of them.`);
@@ -159,7 +161,8 @@ export function Dashboard({ game }: { game: GameApi }) {
           <h1>Mockracy</h1>
           <p>
             {seasonName(state)}, year {yearNumber(state)}. {gov.name}
-            {leader ? `: ${leader.name}` : ''}.
+            {leader ? `: ${leader.name}` : ''}
+            {state.governance === 'chief' && person(state, state.heirId) ? ` (heir: ${person(state, state.heirId)!.name})` : ''}.
           </p>
           <NewGame game={game} />
         </div>

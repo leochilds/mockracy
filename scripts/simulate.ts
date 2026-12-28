@@ -1,5 +1,5 @@
 // Headless balance runs: npm run sim -- --seeds 50 --quarters 160 --form leader --strategy none
-import { newGame, step, tribeTraits, type Action, type GameState, type GovernanceId } from '../src/sim';
+import { newGame, step, tribeTraits, welcome, type Action, type GameState, type GovernanceId } from '../src/sim';
 import { STRATEGIES } from './strategies';
 
 const arg = (name: string, fallback: string) => {
@@ -22,6 +22,10 @@ export function play(seed: number, form: GovernanceId, strategy: string, maxQuar
   };
   act({ type: 'ChooseGovernance', form });
   while (s.phase !== 'ended' && s.quarter < maxQuarters && (on || s.era === 'tribe')) {
+    if (s.phase === 'chooseGovernance') {
+      act({ type: 'ChooseGovernance', form: welcome(s)[0].form });
+      continue;
+    }
     if (s.phase === 'event') {
       act({ type: 'ResolveEvent', choice: STRATEGIES[strategy].event?.(s) ?? 0 });
       continue;
