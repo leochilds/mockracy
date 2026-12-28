@@ -1,5 +1,5 @@
 import { dependants, keepsSlaves, release, restless, slaveStrength } from '../sim/bondage';
-import { FEUD, badBlood, clanBlow, clanById, clanMembers, quarrels, soothe, stir, wrong } from '../sim/clans';
+import { FEUD, badBlood, clanBlow, clanById, clanMembers, clanPeople, fights, quarrels, soothe, soreClan, stir, wrong } from '../sim/clans';
 import { arrivals, captives, die, wed } from '../sim/demography';
 import { richerRival } from '../sim/governing';
 import { governanceOf, leaderKilled, seizeByStrength } from '../sim/politics';
@@ -33,6 +33,10 @@ export interface EventDef {
 // ---- helpers ----
 /** What it takes from the common store to feed everyone well once. */
 const feastCost = (s: GameState) => Math.ceil(s.people.length * 0.3);
+/** The gift of food that makes amends to a clan about to leave. */
+const amendsFood = (s: GameState) => Math.ceil((soreClan(s) ? clanPeople(s, soreClan(s)!.id).length : 0) * 0.5);
+/** The choices of an ordinary challenge, which a clan's challenger also offers. */
+const CHALLENGE = (): EventChoice[] => EVENT_BY_ID.challenger.choices!;
 const result = (ctx: Ctx, ref: string, text: string, tone: 'good' | 'bad' | 'neutral' = 'neutral', who?: number[]) =>
   fact(ctx, { type: 'event_result', ref, text, tone, who });
 
@@ -638,6 +642,113 @@ export const EVENTS: EventDef[] = [
           wed(ctx, w, m);
           stir(ctx, d.a, d.b, -30);
           result(ctx, 'clan_feud', `${w.name} and ${m.name} were joined, and their clans are kin now.`, 'good', [w.id, m.id]);
+        },
+      },
+    ],
+  },
+
+  // ---------------- A clan out of patience ----------------
+  {
+    id: 'clan_leaves', title: 'A clan threatens to leave', kind: 'power',
+    text: (s, d) => {
+      const c = clanById(s, d.clan);
+      return `${c?.name ?? 'A clan'} have held a grievance against your government for ${Math.floor((c?.sore ?? 0) / 4)} years${c?.wrongs[0] ? `: ${c.wrongs[0].text}` : ''}. Their head says they will take their ${clanPeople(s, d.clan).length} people and go unless something is done.`;
+    },
+    weight: (s) => {
+      const c = soreClan(s);
+      return c && !fights(s, c.id) ? 12 : 0;
+    },
+    setup: (ctx) => ({ clan: soreClan(ctx.s)!.id }),
+    choices: [
+      {
+        label: 'Make amends', detail: 'Costs 8 authority and a gift of food from the common store, half a season\u2019s for each of them. Their grievance falls by 30 and they stay.',
+        blocked: (s) => (s.authority < 8 ? 'Needs 8 authority.' : s.food < amendsFood(s) ? `Needs ${amendsFood(s)} food in the common store.` : null),
+        apply(ctx, d) {
+          const { s } = ctx;
+          const c = clanById(s, d.clan);
+          s.authority = round1(s.authority - 8);
+          s.food = round1(s.food - Math.min(s.food, clanPeople(s, d.clan).length * 0.5));
+          soothe(ctx, d.clan, 30);
+          if (c) c.sore = 0;
+          return result(ctx, 'clan_leaves', `${c?.name ?? 'The clan'} were given what they were owed, in front of everyone, and have stayed.`, 'good');
+        },
+      },
+      {
+        label: 'Let them go', detail: 'Every one of them leaves, with what they hold. Those who stay think a little less of you.',
+        apply(ctx, d) {
+          const { s } = ctx;
+          const c = clanById(s, d.clan);
+          const going = clanPeople(s, d.clan).filter((p) => p.id !== s.leaderId);
+          fact(ctx, { type: 'left', who: going.map((p) => p.id), ref: 'clan', tone: 'bad', text: `${c?.name ?? 'A clan'} left the tribe: ${going.length} people, gone to live by themselves.` });
+          removePeople(s, going.map((p) => p.id));
+          mood(s, -3);
+        },
+      },
+      {
+        label: 'Ask them to wait', detail: 'Costs 3 authority. Their grievance falls a little and they give you another year.',
+        blocked: (s) => (s.authority < 3 ? 'Needs 3 authority.' : null),
+        apply(ctx, d) {
+          const { s } = ctx;
+          const c = clanById(s, d.clan);
+          s.authority = round1(s.authority - 3);
+          soothe(ctx, d.clan, 8);
+          if (c) c.sore = Math.min(c.sore, 4);
+          return result(ctx, 'clan_leaves', `${c?.name ?? 'The clan'} agreed to wait another year.`, 'neutral');
+        },
+      },
+    ],
+  },
+  {
+    id: 'clan_challenger', title: 'A clan backs a challenger', kind: 'power',
+    text: (s, d) => {
+      const c = clanById(s, d.clan);
+      return `${c?.name ?? 'A clan'} have held a grievance against your government for ${Math.floor((c?.sore ?? 0) / 4)} years${c?.wrongs[0] ? `: ${c.wrongs[0].text}` : ''}. Now ${person(s, d.who)?.name ?? 'one of them'} says they should lead, and the whole clan stands behind them. ${Math.round(support(s) * 100)}% of adults stand with you.`;
+    },
+    weight: (s) => {
+      const c = soreClan(s);
+      return c && fights(s, c.id) && clanMembers(s, c.id).some((p) => p.id !== s.leaderId) ? 12 : 0;
+    },
+    setup: (ctx) => {
+      const { s } = ctx;
+      const c = soreClan(s)!;
+      const bold = (p: Person) => expressed(p, 'boldness') + expressed(p, 'aggression');
+      const who = clanMembers(s, c.id).filter((p) => p.id !== s.leaderId).reduce((a, b) => (bold(b) > bold(a) ? b : a));
+      return { clan: c.id, who: who.id };
+    },
+    choices: [
+      {
+        label: 'Face them before the tribe', detail: 'Where the strongest rules, this is a fight to the death, and the winner rules. Otherwise the tribe decides by who it stands behind.',
+        apply(ctx, d) {
+          const c = clanById(ctx.s, d.clan);
+          if (c) c.sore = 0;
+          CHALLENGE()[0].apply(ctx, d);
+          // A challenger faced down in front of everyone gives the other clans something to think about for a year.
+          if (!ctx.s.ending && person(ctx.s, d.who)) for (const other of ctx.s.clans) other.sore = Math.min(other.sore, 4);
+        },
+      },
+      {
+        label: 'Give the clan what it is owed', detail: 'Costs 10 authority. Their grievance falls by 30 and the challenge is withdrawn.',
+        blocked: (s) => (s.authority < 10 ? 'Needs 10 authority.' : null),
+        apply(ctx, d) {
+          const { s } = ctx;
+          const c = clanById(s, d.clan);
+          s.authority = round1(s.authority - 10);
+          soothe(ctx, d.clan, 30);
+          if (c) c.sore = 0;
+          const rival = person(s, d.who);
+          if (rival) rival.approval = clamp(rival.approval + 15);
+          return result(ctx, 'clan_challenger', `${c?.name ?? 'The clan'} were given what they were owed, and ${rival?.name ?? 'the challenger'} stood down.`, 'good', rival ? [rival.id] : []);
+        },
+      },
+      {
+        label: 'Have the challenger driven out', detail: 'Costs 6 authority. Their household goes with them, and their clan will not forget it.',
+        blocked: (s) => (s.authority < 6 ? 'Needs 6 authority.' : null),
+        apply(ctx, d) {
+          const c = clanById(ctx.s, d.clan);
+          const name = person(ctx.s, d.who)?.name ?? 'their challenger';
+          CHALLENGE()[1].apply(ctx, d);
+          wrong(ctx, d.clan, 10, `${name} was driven out for speaking for them`);
+          if (c) c.sore = 0;
         },
       },
     ],

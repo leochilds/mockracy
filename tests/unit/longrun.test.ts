@@ -108,3 +108,15 @@ describe('stored playthroughs', () => {
     });
   }
 });
+
+describe('content', () => {
+  it('gives every policy, event and combination an id of its own', async () => {
+    const { POLICIES } = await import('../../src/content/policies');
+    const { EVENTS } = await import('../../src/content/events');
+    const { COMBINATIONS } = await import('../../src/content/combinations');
+    for (const list of [POLICIES, EVENTS, COMBINATIONS]) {
+      const ids = list.map((x: { id: string }) => x.id);
+      expect(ids.filter((id: string, i: number) => ids.indexOf(id) !== i)).toEqual([]);
+    }
+  });
+});

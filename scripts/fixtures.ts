@@ -11,12 +11,17 @@ let s = newGame(SEED);
 let first: { s: GameState; n: number } | null = null;
 let asked: { s: GameState; n: number } | null = null;
 let large: { s: GameState; n: number } | null = null;
+let asking: { s: GameState; n: number } | null = null;
 game.actions.forEach((a, i) => {
   s = step(s, a);
   if (!asked && s.era === 'village' && s.phase === 'chooseGovernance') asked = { s, n: i + 1 };
   if (!first && s.era === 'village' && s.phase === 'playing') first = { s, n: i + 1 };
+  if (!asking && s.demand?.clan != null && s.phase === 'playing' && s.demand.due - s.quarter >= 3) asking = { s, n: i + 1 };
   if (!large && s.people.length >= 440 && s.phase === 'playing') large = { s, n: i + 1 };
 });
+if (!asking) throw new Error('No clan ever asked for anything in this game.');
+const c = asking as { s: GameState; n: number };
+writeFileSync('tests/fixtures/clan-asks.json', saveGame({ seed: SEED, earlier: c.n, base: c.s, actions: [], state: c.s }));
 if (!first || !large || !asked) throw new Error('This game never became a large village.');
 const a = asked as { s: GameState; n: number };
 const chosen = first as { s: GameState; n: number };

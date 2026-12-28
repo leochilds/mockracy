@@ -255,9 +255,9 @@ export const POLICIES: PolicyDef[] = [
   },
   {
     id: 'fosterage', name: 'Fosterage between families', category: 'Family and upbringing',
-    description: 'Children spend years in another family\u2019s care. Orphans are fed, and children take after the tribe more than their parents.',
+    description: 'Children spend years in another family\u2019s care. Orphans are fed, and children take after the tribe more than their parents. In a village it ties clans together, and their quarrels cool faster.',
     cost: 8, requires: { minPop: 50 },
-    effects: { fosterage: 1 }, nurture: { cooperation: 8 }, approval: { base: -2 },
+    effects: { fosterage: 1, kinship: 1 }, nurture: { cooperation: 8 }, approval: { base: -2 },
   },
 
   // ---- Belief and custom ----
@@ -397,6 +397,80 @@ export const POLICIES: PolicyDef[] = [
     cost: 22, requires: { minPop: 100, policies: ['council'] },
     effects: { authority: 1.5, authorityCap: 10, plots: -0.3, vote: 1 }, approval: { base: 8 },
   },
+
+  // ---------------- Clans (a village's matter) ----------------
+  {
+    id: 'descent_mother', name: 'Descent through the mother', category: 'Clans', group: 'descent', initial: true,
+    description: 'A child is of its mother\u2019s clan. A man\u2019s heirs within his clan are his sisters\u2019 children, not his own.',
+    cost: 0, requires: { era: 'village' },
+  },
+  {
+    id: 'descent_father', name: 'Descent through the father', category: 'Clans', group: 'descent',
+    description: 'A child is of its father\u2019s clan. A chief\u2019s own children are of the ruling clan and can follow them. Those already born stay where they are.',
+    cost: 10, requires: { era: 'village' },
+    approval: { byTrait: { conformity: -2, boldness: 2 } },
+    effects: { paternal: 1 },
+  },
+  {
+    id: 'marry_any', name: 'Marry as they choose', category: 'Clans', group: 'marriage', initial: true,
+    description: 'People take partners within their clan or outside it, as it falls out.',
+    cost: 0, requires: { era: 'village' },
+  },
+  {
+    id: 'marry_out', name: 'Marry outside the clan', category: 'Clans', group: 'marriage',
+    description: 'Nobody may take a partner from their own clan. Every marriage ties two clans together; some people wait longer for a partner.',
+    cost: 8, requires: { era: 'village' },
+    approval: { byTrait: { curiosity: 2, conformity: -2 } },
+    effects: { marryOut: 1 },
+  },
+  {
+    id: 'marry_within', name: 'Marry within the clan', category: 'Clans', group: 'marriage',
+    description: 'People take partners from their own clan where they can. What a clan holds stays in it, and the clans grow apart.',
+    cost: 8, requires: { era: 'village' },
+    approval: { byTrait: { conformity: 3, curiosity: -3 }, byWealth: 2 },
+    effects: { marryIn: 1 },
+  },
+  {
+    id: 'clans_adopt', name: 'Clans adopt the kinless', category: 'Clans',
+    description: 'A member with no kin here is taken in by the smallest clan, their children with them, instead of standing outside the clans.',
+    cost: 8, requires: { era: 'village' },
+    approval: { base: 1, byTrait: { cooperation: 3, conformity: -2 } },
+    effects: { adopt: 1 }, nurture: { cooperation: 2 },
+  },
+  {
+    id: 'blood_price_clans', name: 'Blood price between clans', category: 'Clans',
+    description: 'When someone of one clan kills someone of another, the killer\u2019s clan pays the victim\u2019s from what it holds, and the matter is mostly closed.',
+    cost: 9, requires: { era: 'village' },
+    approval: { base: 1, byTrait: { cooperation: 3, aggression: -3 } },
+    effects: { bloodPrice: 1 },
+  },
+  {
+    id: 'heads_judge', name: 'Clan heads judge their own', category: 'Clans', group: 'courts',
+    description: 'Each head deals with their own people. No clan holds a punishment against you, and people fear your government less.',
+    cost: 7, requires: { era: 'village' },
+    approval: { byTrait: { conformity: 3 } }, fear: -3,
+    effects: { ownJudges: 1 },
+  },
+  {
+    id: 'one_court', name: 'One court for all', category: 'Clans', group: 'courts',
+    description: 'Whatever their clan, people answer to the same court. It gives your government standing, and a clan takes each exile of its own harder.',
+    cost: 12, requires: { era: 'village', anyOf: ['restitution', 'chiefs_judgement'] },
+    approval: { byTrait: { conformity: -2, cooperation: 2 } }, fear: 3,
+    effects: { authority: 1, oneCourt: 1, catchRate: 0.1 },
+  },
+  {
+    id: 'feast_of_clans', name: 'Feast of all clans', category: 'Clans',
+    description: 'Each spring, if the stores allow, every clan sits at one table. It eases bad blood between clans and what they hold against you.',
+    cost: 8, requires: { era: 'village' },
+    approval: { base: 2, byTrait: { cooperation: 2 } },
+  },
+  {
+    id: 'ruling_clan_privilege', name: 'Privileges for the ruling clan', category: 'Clans',
+    description: 'The chief\u2019s kin take the best places, the first share and the last word. They stand behind you; every other clan keeps count.',
+    cost: 6, requires: { era: 'village', governance: ['chief'] },
+    approval: { byRulingClan: 6 },
+    effects: { authority: 1.5, privilege: 1 },
+  },
 ];
 
 export const POLICY_BY_ID: Record<string, PolicyDef> = Object.fromEntries(POLICIES.map((p) => [p.id, p]));
@@ -410,5 +484,6 @@ export const CATEGORIES = [
   'Belief and custom',
   'Outsiders',
   'Belonging',
+  'Clans',
   'Governance',
 ];

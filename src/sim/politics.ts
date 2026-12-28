@@ -28,6 +28,8 @@ export function policyFeeling(p: Person, policyId: string, s?: GameState): numbe
   let v = a.base ?? 0;
   // What a person owns shapes what they want, once some own much more than others.
   if (a.byWealth && s) v += a.byWealth * standing(s, p);
+  // What favours the ruling clan is liked by it and resented by the rest.
+  if (a.byRulingClan && s && s.rulingClan != null && p.clan != null) v += p.clan === s.rulingClan ? a.byRulingClan : -a.byRulingClan;
   for (const t of TRAITS) v += ((a.byTrait?.[t] ?? 0) * (expressed(p, t) - 50)) / 50;
   return v;
 }

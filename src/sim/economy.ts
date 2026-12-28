@@ -131,6 +131,16 @@ export function shareFraction(ctx: Ctx, p: Person, defiers: number[]): number {
 }
 
 /** Share, eat, and store what is left. Sets everyone's hunger. */
+/** The feast of all clans: every clan at one table in spring, which eases what lies between them and what they hold against you. */
+export function holdClanFeast(ctx: Ctx): void {
+  const { s } = ctx;
+  measured(ctx, ['feast'], () => {
+    s.food = round1(s.food - s.people.length * 0.3);
+    fact(ctx, { type: 'feast', ref: 'feast_of_clans', tone: 'good', text: 'Every clan sat down together at the feast of all clans.' });
+    reconcile(ctx, 10);
+  });
+}
+
 /** The autumn feast: food spent on everyone eating together, which people credit and which eases what lies between them. */
 export function holdFeast(ctx: Ctx): void {
   const { s } = ctx;
@@ -281,6 +291,7 @@ export function distribute(ctx: Ctx, harvest: Harvest): void {
   }
 
   if (has(s, 'feasts') && season(s) === 'autumn' && s.food >= s.people.length * 0.8) holdFeast(ctx);
+  if (has(s, 'feast_of_clans') && season(s) === 'spring' && s.food >= s.people.length * 0.8) holdClanFeast(ctx);
   if (has(s, 'trade') && s.lastFed < 0.9 && s.materials >= 5) {
     s.materials = round1(s.materials - 5);
     s.food = round1(s.food + 6);

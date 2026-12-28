@@ -96,10 +96,11 @@ export function repealCost(s: GameState, def: PolicyDef): number {
   return Math.max(1, Math.round((baseCost(s, def) / 3) * consent(s, def.id, 'repeal').multiplier * appetiteForChange(s)));
 }
 
-function requirementsMet(def: PolicyDef, active: string[], population: number | null, era: Era | null = null): string | null {
+function requirementsMet(def: PolicyDef, active: string[], population: number | null, era: Era | null = null, governance: GameState['governance'] = null): string | null {
   const r = def.requires;
   if (!r) return null;
   if (era && r.era && r.era !== era && era === 'tribe') return 'This is a matter for a village, not a tribe.';
+  if (governance && r.governance && !r.governance.includes(governance)) return `Only under ${r.governance.map((g) => GOVERNANCE[g].name.replace(/^The /, 'the ')).join(' or ')}.`;
   if (population != null && r.minPop && population < r.minPop) return `Needs a population of ${r.minPop}.`;
   const missing = (r.policies ?? []).filter((id) => !active.includes(id));
   if (missing.length) return `Needs ${missing.map((id) => POLICY_BY_ID[id].name).join(' and ')}.`;
@@ -117,7 +118,7 @@ export function enactBar(s: GameState, id: string): string | null {
   const def = POLICY_BY_ID[id];
   if (!def) return 'Unknown policy.';
   if (s.policies.includes(id)) return 'Already in force.';
-  const unmet = requirementsMet(def, s.policies, s.people.length, s.era);
+  const unmet = requirementsMet(def, s.policies, s.people.length, s.era, s.governance);
   if (unmet) return unmet;
   if (def.group) {
     const after = s.policies.filter((p) => POLICY_BY_ID[p].group !== def.group).concat(id);

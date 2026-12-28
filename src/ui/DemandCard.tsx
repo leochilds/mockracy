@@ -1,5 +1,5 @@
 import { POLICIES, POLICY_BY_ID } from '../content/policies';
-import { folk, inEra, consent, demandStakes, enactBlocker, person, policyCost, repealBlocker, repealCost, type GameState } from '../sim';
+import { CLAN_IGNORED, CLAN_KEPT, CROSSED, clanById, clanConsent, clansAgainst, folk, inEra, consent, demandStakes, enactBlocker, person, policyCost, repealBlocker, repealCost, type GameState } from '../sim';
 import type { GameApi } from './store';
 import { when } from './text';
 
@@ -31,6 +31,47 @@ export function DemandCard({ state, game, onSelect }: { state: GameState; game: 
   const left = d.due - state.quarter;
   const ask = !enacting ? <>an end to <strong>{def.name}</strong></> : old ? <><strong>{def.name}</strong> in place of {old.name.toLowerCase()}</> : <><strong>{def.name}</strong></>;
   const label = !enacting ? `Abandon for ${cost} authority` : old ? `Make the change for ${cost} authority` : `Enact for ${cost} authority`;
+  const clan = d.clan != null ? clanById(state, d.clan) : undefined;
+  if (clan) {
+    const own = clanConsent(state, clan.id, d.policy, d.kind);
+    const crossed = clansAgainst(state, d.policy, d.kind).filter((id) => id !== clan.id).map((id) => clanById(state, id)!.name);
+    return (
+      <div className="card demand demand-clan" aria-label="A clan asks">
+        <div className="row-between">
+          <h2>{clan.name} ask</h2>
+          <span className="demand-due">{left <= 1 ? 'This is the last season' : `${left} seasons left`}</span>
+        </div>
+        <p>
+          {speaker ? (
+            <>
+              <button type="button" className="link" onClick={() => onSelect(speaker.id)}>{speaker.name}</button> speaks for the clan
+            </>
+          ) : (
+            'The clan speaks'
+          )}
+          : they want {ask}. <strong>{own.for}</strong> of the clan&rsquo;s {own.members} members want it. In the {folk(state)} as a whole, {c.for} of {c.adults} members want it and {c.against} are against.
+        </p>
+        <p className="small muted">{inEra(state, def.description)}</p>
+        <dl className="stakes">
+          <div className="stake stake-good">
+            <dt>If you do it</dt>
+            <dd>
+              The clan&rsquo;s grievance falls by {CLAN_KEPT.grievance} and its members think better of you (approval +{CLAN_KEPT.approval}).
+              {crossed.length > 0 && ` ${crossed.join(' and ')} ${crossed.length === 1 ? 'is' : 'are'} mostly against it: ${CROSSED} is added to ${crossed.length === 1 ? 'its' : 'each one’s'} grievance.`}
+            </dd>
+          </div>
+          <div className="stake stake-bad">
+            <dt>If you have not by {when(d.due).toLowerCase()}</dt>
+            <dd>The clan&rsquo;s grievance rises by {CLAN_IGNORED.grievance}, which every member of it holds against you. They will not ask again for some years.</dd>
+          </div>
+        </dl>
+        <button type="button" className="btn btn-primary" disabled={!game.live || state.phase !== 'playing' || !!blocker} onClick={() => game.act({ type: enacting ? 'EnactPolicy' : 'RepealPolicy', id: d.policy })}>
+          {label}
+        </button>
+        {blocker && <p className="blocker">{blocker}</p>}
+      </div>
+    );
+  }
   return (
     <div className="card demand" aria-label={`The ${folk(state)} asks`}>
       <div className="row-between">

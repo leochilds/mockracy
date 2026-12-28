@@ -189,6 +189,41 @@ export const COMBINATIONS: CombinationDef[] = [
     effects: { unrest: 1 },
     feeds: [{ to: 'situation:bondage', sign: 1, weight: 3, why: 'Slaves who can see how few hold them are harder to hold.' }],
   },
+  // ---------------- Between the clans of a village ----------------
+  {
+    id: 'bound_by_marriage', name: 'Bound by marriage', tone: 'good',
+    parts: [{ node: 'measure:ties', min: 35 }, { node: 'situation:grievance', max: 25 }],
+    text: 'So many couples join two clans that everyone has kin on the other side of any quarrel.',
+    does: 'Bad blood between clans cools twice as fast, and people think a little better of a village that holds together.',
+    effects: { kinship: 2, content: 2 },
+    nurture: { cooperation: 2 },
+    feeds: [
+      { to: 'situation:feuds', sign: -1, weight: 3, why: 'Nobody wants a feud with their own in-laws.' },
+      { to: 'situation:discontent', sign: -1, weight: 1, why: 'A village that holds together is credited to its government.' },
+    ],
+  },
+  {
+    id: 'one_clan_above', name: 'One clan above the rest', tone: 'bad',
+    parts: [{ node: 'measure:topclan', min: 40 }, { node: 'measure:topclan_wealth', min: 60 }],
+    text: 'One clan has both the numbers and most of what the village holds. The others know it.',
+    does: 'Every other clan\u2019s grievance grows by 1 each season, and plots are half again as likely.',
+    effects: { resentment: 1, plots: 0.5 },
+    feeds: [
+      { to: 'situation:grievance', sign: 1, weight: 3, why: 'The other clans hold it against whoever lets one clan stand over them.' },
+      { to: 'situation:plots', sign: 1, weight: 2, why: 'Those shut out look for another way in.' },
+    ],
+  },
+  {
+    id: 'clans_at_throats', name: 'Clans at each other\u2019s throats', tone: 'bad',
+    parts: [{ node: 'situation:feuds', min: 60 }, { node: 'situation:grievance', min: 50 }],
+    text: 'A feud between clans, and a clan that no longer looks to the government to settle anything.',
+    does: 'A quarter more violence, fights are deadlier, and everyone thinks less of a government that cannot keep the peace.',
+    effects: { violence: 0.25, lethality: 0.03, content: -3 },
+    feeds: [
+      { to: 'situation:violence', sign: 1, weight: 3, why: 'Nobody waits for a judgement they do not expect to be fair.' },
+      { to: 'situation:discontent', sign: 1, weight: 2, why: 'A government that cannot keep the peace is blamed for the fighting.' },
+    ],
+  },
 ];
 
 export const COMBINATION_BY_ID: Record<string, CombinationDef> = Object.fromEntries(COMBINATIONS.map((c) => [c.id, c]));

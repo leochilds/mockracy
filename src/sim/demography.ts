@@ -79,7 +79,10 @@ export function pairUp(ctx: Ctx): void {
   for (const w of rng.shuffle(s.people.filter((p) => p.sex === 'f' && free(p)))) {
     if (!rng.chance(rate)) continue;
     // Members and slaves do not marry each other.
-    const men = s.people.filter((m) => m.sex === 'm' && free(m) && isSlave(m) === isSlave(w) && !related(w, m) && Math.abs(m.age - w.age) <= 60);
+    let men = s.people.filter((m) => m.sex === 'm' && free(m) && isSlave(m) === isSlave(w) && !related(w, m) && Math.abs(m.age - w.age) <= 60);
+    // Custom may say whom the people of a clan can marry.
+    if (w.clan != null && eff(s, 'marryOut')) men = men.filter((m) => m.clan !== w.clan);
+    if (w.clan != null && eff(s, 'marryIn') && men.some((m) => m.clan === w.clan)) men = men.filter((m) => m.clan === w.clan);
     if (!men.length) continue;
     const m = rng.pick(men);
     w.partnerId = m.id;
@@ -103,8 +106,8 @@ export function bearChild(ctx: Ctx, mother: Person, father: Person): Person {
     child.status = 'slave';
     child.boundSince = s.quarter;
   }
-  // A child is of its mother's clan.
-  if (isFree(child)) child.clan = mother.clan ?? father.clan;
+  // A child is of its mother's clan, unless the village counts descent through the father.
+  if (isFree(child)) child.clan = eff(s, 'paternal') ? (father.clan ?? mother.clan) : (mother.clan ?? father.clan);
   mother.lastBirthQuarter = s.quarter;
   s.people.push(child);
   fact(ctx, { type: 'birth', who: [child.id, mother.id, father.id], text: `${child.name} was born to ${mother.name} and ${father.name}.`, tone: 'good' });

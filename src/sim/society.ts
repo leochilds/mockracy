@@ -285,6 +285,15 @@ export const CLAN_LINKS: SocietyLink[] = [
   { from: 'policy:feasts', to: 'situation:grievance', sign: -1, weight: 1, why: 'Eating together eases old wrongs.' },
   { from: 'policy:restitution', to: 'situation:feuds', sign: -1, weight: 2, why: 'A wrong that can be paid for is forgotten twice as fast.' },
   { from: 'policy:exile', to: 'situation:grievance', sign: 1, weight: 1, why: 'A clan remembers every member cast out.' },
+  { from: 'policy:marry_out', to: 'situation:feuds', sign: -1, weight: 2, why: 'Every marriage ties two clans together, and a couple across clans cools what lies between them.' },
+  { from: 'policy:marry_within', to: 'situation:feuds', sign: 1, weight: 1, why: 'Clans that never marry each other have nobody to speak for the other side.' },
+  { from: 'policy:blood_price_clans', to: 'situation:feuds', sign: -1, weight: 3, why: 'A killing that is paid for stirs far less bad blood.' },
+  { from: 'policy:heads_judge', to: 'situation:grievance', sign: -1, weight: 2, why: 'A clan does not hold against you what its own head decided.' },
+  { from: 'policy:one_court', to: 'situation:grievance', sign: 1, weight: 1, why: 'A clan takes it harder when a court of all the clans casts out one of its own.' },
+  { from: 'policy:feast_of_clans', to: 'situation:feuds', sign: -1, weight: 2, why: 'Every clan at one table each spring.' },
+  { from: 'policy:feast_of_clans', to: 'situation:grievance', sign: -1, weight: 2, why: 'A clan that is feasted forgets a little of what it holds against you.' },
+  { from: 'policy:ruling_clan_privilege', to: 'situation:grievance', sign: 1, weight: 3, why: 'Every other clan keeps count of what the ruling clan takes.' },
+  { from: 'policy:fosterage', to: 'situation:feuds', sign: -1, weight: 2, why: 'Children raised in another clan\u2019s household make poor enemies of it.' },
 ];
 
 /** What makes a strength or danger, and what it pushes on. Its node is `combination:<id>`. */

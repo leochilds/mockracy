@@ -73,7 +73,7 @@ export function newGame(seed: number): GameState {
 
   const s: GameState = {
     version: 1, seed, rng: 0,
-    quarter: 0, era: 'tribe', phase: 'chooseGovernance', governance: null, heritage: null, rulingClan: null, heirId: null, largesse: 0, leaderId: null,
+    quarter: 0, era: 'tribe', phase: 'chooseGovernance', governance: null, heritage: null, askedByClan: false, rulingClan: null, heirId: null, largesse: 0, leaderId: null,
     people, nextId,
     food: Math.round(people.length * 1.2), materials: 10, herd: 0, game: 70, enmity: 15, authority: 6,
     policies: POLICIES.filter((p) => p.initial && !p.requires?.era).map((p) => p.id),

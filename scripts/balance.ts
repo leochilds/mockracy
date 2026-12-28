@@ -30,6 +30,9 @@ export function ledger(g: Played) {
     if (f.type === 'enslaved') add(`enslaved:${f.ref}`, f.who?.length ?? 1);
     if (f.type === 'event' && f.ref === 'rival_raid') add('raids');
     if (f.type === 'event' && f.ref === 'slave_revolt') add('risings');
+    if (f.type === 'event' && (f.ref === 'clan_leaves' || f.ref === 'clan_challenger' || f.ref === 'rival_giver')) add(`event:${f.ref}`);
+    if (f.type === 'demand_raised' && /speaks? for .*kin/.test(f.text)) add('clan asks');
+    if (f.type === 'blood_price') add('blood prices');
     if (f.type === 'event_result' && f.ref === 'rival_raid') add(f.tone === 'good' ? 'raids won' : f.tone === 'bad' ? 'raids lost' : 'raids bought off or fled');
   }
   return out;
